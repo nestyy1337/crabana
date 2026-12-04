@@ -45,7 +45,7 @@ uv run python -u tests/deployment/run.py --profile-file /tmp/snapshot-basic.json
 
 ## Results
 
-Each run writes a JSON report, per-scenario logs, service logs and a cleanup log under `$XDG_STATE_HOME/security-client-tests`, or the directory given with `--artifacts`. Credentials are redacted. CI runs every profile and keeps artifacts for 14 days.
+Each run writes a JSON report, per-scenario logs, service logs and a cleanup log under `$XDG_STATE_HOME/crabana-tests`, or the directory given with `--artifacts`. Credentials are redacted. CI runs every profile and keeps artifacts for 14 days.
 
 ## Limits
 

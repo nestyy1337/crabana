@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use common::Mock;
 use futures_util::TryStreamExt;
-use security_client_rs::{
+use crabana::{
     Error, Kibana, Scope,
     http::{
         Body, Credentials, Method, StatusCode, Transport, TransportBuilder, Url,
@@ -83,7 +83,7 @@ async fn routing_preserves_proxy_prefix_and_encodes_segments_without_scoping_glo
         request
             .header("user-agent")
             .unwrap()
-            .starts_with("security-client-rs/")
+            .starts_with("crabana/")
     );
     request.no_body();
 
@@ -575,7 +575,7 @@ WNe2dl/GLMFkOFT/MMkZvM1tSs/clK5OtefTJdd1MGkCIQCdXyI/ESqHQjOyl7+n
 #[test]
 fn certificates_must_contain_a_usable_certificate() {
     use base64::Engine;
-    use security_client_rs::http::Certificate;
+    use crabana::http::Certificate;
     let with_root = |certificate: Certificate| {
         transport("https://localhost")
             .root_certificate(certificate)

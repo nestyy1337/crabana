@@ -1,7 +1,7 @@
 //! Run only against a disposable, dedicated Kibana deployment.
 use std::time::Duration;
 
-use security_client_rs::{
+use crabana::{
     Kibana, Result,
     cases::{CaseComment, CasePatch, CaseStatus, NewCase},
     exceptions::{
@@ -42,7 +42,7 @@ fn kibana_at_least(major: u64, minor: u64) -> bool {
 async fn space(root: &Kibana) -> (String, Kibana) {
     let id = format!("krs-test-{}", uuid::Uuid::new_v4());
     let mut space = Space::new(&id, &id);
-    space.description = Some("security-client-rs integration test".into());
+    space.description = Some("crabana integration test".into());
     root.spaces().create(&space).send().await.unwrap();
     let scoped = root.space(&id).unwrap();
     (id, scoped)

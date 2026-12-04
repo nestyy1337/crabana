@@ -1,6 +1,6 @@
 //! Executed by tests/deployment/run.py against a disposable, digest-locked stack.
 use futures_util::TryStreamExt;
-use security_client_rs::{
+use crabana::{
     Error, Kibana, Result,
     exceptions::{Entry, ListSelector, NewItem, NewList, Operator},
     fleet::{

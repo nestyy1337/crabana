@@ -14,7 +14,7 @@ use http::{HeaderMap, Method, StatusCode};
 use super::Response;
 use crate::{Error, Result};
 
-const TARGET: &str = "security_client_rs";
+const TARGET: &str = "crabana";
 
 #[derive(Clone)]
 pub(crate) struct Request {

@@ -130,9 +130,9 @@ impl ExceptionList {
     /// Sending the edit fails locally if the retrieved token is missing or empty.
     ///
     /// ```no_run
-    /// use security_client_rs::exceptions::ListSelector;
+    /// use crabana::exceptions::ListSelector;
     ///
-    /// # async fn rename(client: &security_client_rs::Kibana) -> security_client_rs::Result<()> {
+    /// # async fn rename(client: &crabana::Kibana) -> crabana::Result<()> {
     /// let exceptions = client.exceptions();
     /// let list = exceptions.get_list(ListSelector::Id("list-id")).send().await?.json().await?;
     /// let edit = list.edit().name("Renamed list");
@@ -686,7 +686,7 @@ impl ExceptionItem {
     /// Existing comments stay on the server; only newly added comments are sent.
     ///
     /// ```
-    /// use security_client_rs::exceptions::ExceptionItem;
+    /// use crabana::exceptions::ExceptionItem;
     /// use serde_json::{from_value, json, to_value};
     ///
     /// let item: ExceptionItem = from_value(json!({

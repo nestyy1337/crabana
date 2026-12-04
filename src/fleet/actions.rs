@@ -45,7 +45,7 @@ impl ActionStatus {
     /// treating the action as successful.
     ///
     /// ```
-    /// use security_client_rs::fleet::ActionStatus;
+    /// use crabana::fleet::ActionStatus;
     ///
     /// assert!(ActionStatus::Failed.is_finished());
     /// assert!(!ActionStatus::InProgress.is_finished());

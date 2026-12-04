@@ -14,6 +14,7 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 
 ### Changed
 
+- The crate is renamed from `security-client-rs` to `crabana`. Tracing events use the `crabana` target and requests send `User-Agent: crabana/<version>`. `kbn-xsrf` is still `security-client-rs`.
 - Supported targets are Kibana 9.5.5 and 9.4.8, replacing 9.5.4 and 9.4.7. The 9.5.5 bundle is the new coverage baseline.
 - `Security::find_rules` sorts by `created_at`, ascending, unless `sort_field` is set. Unsorted, Kibana pages rules in an unstable order: paging 1846 rules by 100 returned only 1410 distinct rules.
 - The newly typed rule and item fields are no longer in `extra`.

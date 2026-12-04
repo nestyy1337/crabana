@@ -1,7 +1,7 @@
 mod common;
 
 use common::Mock;
-use security_client_rs::{
+use crabana::{
     Error,
     roles::{KibanaPrivilege, RoleDefinition},
     spaces::Space,

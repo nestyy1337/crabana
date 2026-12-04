@@ -14,7 +14,7 @@ use axum::{
     http::{HeaderMap, Response},
     routing::any,
 };
-use security_client_rs::{Kibana, http::Transport};
+use crabana::{Kibana, http::Transport};
 use serde_json::Value;
 
 #[derive(Default)]

@@ -9,7 +9,7 @@ use std::{
 };
 
 use common::Mock;
-use security_client_rs::{
+use crabana::{
     Kibana,
     http::{
         Credentials, TransportBuilder, Url,
@@ -81,8 +81,8 @@ async fn requests_are_traced_without_secrets() {
     mock.json(json!({}));
     client
         .request(
-            security_client_rs::http::Method::GET,
-            security_client_rs::Scope::Global,
+            crabana::http::Method::GET,
+            crabana::Scope::Global,
             &["api", "status"],
         )
         .send()
@@ -93,7 +93,7 @@ async fn requests_are_traced_without_secrets() {
     let closed = format!("http://{}", listener.local_addr().unwrap());
     drop(listener);
     let unreachable =
-        Kibana::new(security_client_rs::http::Transport::single_node(&closed).unwrap());
+        Kibana::new(crabana::http::Transport::single_node(&closed).unwrap());
     let _ = unreachable
         .cases()
         .find()
@@ -109,9 +109,9 @@ async fn requests_are_traced_without_secrets() {
         let error = client
             .transport()
             .send::<()>(
-                security_client_rs::http::Method::GET,
+                crabana::http::Method::GET,
                 path,
-                security_client_rs::http::headers::HeaderMap::default(),
+                crabana::http::headers::HeaderMap::default(),
                 None,
                 None,
                 None,
@@ -120,7 +120,7 @@ async fn requests_are_traced_without_secrets() {
             .unwrap_err();
         assert!(matches!(
             error,
-            security_client_rs::Error::InvalidRequest(_)
+            crabana::Error::InvalidRequest(_)
         ));
     }
 

@@ -352,7 +352,7 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--profile", choices=[p.stem for p in (HERE / "profiles").glob("*.json")])
     source.add_argument("--profile-file", type=Path, help="Profile outside profiles/, such as a generated snapshot profile")
-    parser.add_argument("--artifacts", type=Path, default=Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "security-client-tests")
+    parser.add_argument("--artifacts", type=Path, default=Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "crabana-tests")
     args = parser.parse_args()
     if platform.system() != "Linux" or platform.machine() != "x86_64":
         raise RuntimeError("These initial locked profiles require Linux x86_64")

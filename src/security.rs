@@ -11,10 +11,10 @@
 //! exception would have suppressed:
 //!
 //! ```no_run
-//! use security_client_rs::{Kibana, exceptions::{self, Entry, Operator}};
+//! use crabana::{Kibana, exceptions::{self, Entry, Operator}};
 //! use serde_json::json;
 //!
-//! # async fn run(client: Kibana) -> security_client_rs::Result<()> {
+//! # async fn run(client: Kibana) -> crabana::Result<()> {
 //! let entries = [Entry::Match {
 //!     field: "process.name".into(),
 //!     operator: Operator::Included,
@@ -267,7 +267,7 @@ impl QueryRule {
     /// [`RuleSchedule`]: every 5 minutes, searching the last 6.
     ///
     /// ```
-    /// use security_client_rs::security::{QueryRule, RuleSchedule};
+    /// use crabana::security::{QueryRule, RuleSchedule};
     /// use serde_json::to_value;
     /// use std::time::Duration;
     ///
@@ -740,10 +740,10 @@ impl PatchRule<'_> {
     /// the offending field.
     ///
     /// ```
-    /// use security_client_rs::{Error, Kibana, http::Transport, security::RuleSelector};
+    /// use crabana::{Error, Kibana, http::Transport, security::RuleSelector};
     ///
     /// # #[tokio::main]
-    /// # async fn main() -> security_client_rs::Result<()> {
+    /// # async fn main() -> crabana::Result<()> {
     /// let client = Kibana::new(Transport::single_node("http://127.0.0.1:9")?);
     /// let patch = client.security().patch_rule(RuleSelector::RuleId("failed-logins"));
     /// let error = patch.field("rule_id", "another-rule").send().await.unwrap_err();

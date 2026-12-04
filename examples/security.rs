@@ -1,4 +1,4 @@
-use security_client_rs::{
+use crabana::{
     Kibana,
     http::{Credentials, TransportBuilder, Url},
 };

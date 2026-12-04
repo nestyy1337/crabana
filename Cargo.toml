@@ -1,13 +1,13 @@
 [package]
-name = "security-client-rs"
+name = "crabana"
 version = "0.1.2"
 edition = "2024"
 rust-version = "1.88"
 description = "Async Kibana client for security operations and Fleet management"
 license = "Apache-2.0"
-repository = "https://github.com/nestyy1337/security-client-rs"
+repository = "https://github.com/nestyy1337/crabana"
 readme = "README.md"
-documentation = "https://docs.rs/security-client-rs"
+documentation = "https://docs.rs/crabana"
 keywords = ["kibana", "elastic", "siem", "security", "fleet"]
 categories = ["api-bindings", "web-programming::http-client"]
 include = ["/src/**/*.rs", "/examples/**/*.rs", "/tests/*.rs", "/tests/common/*.rs", "/tests/fixtures/*.json", "/README.md", "/CHANGELOG.md", "/LICENSE-APACHE"]

@@ -1,4 +1,4 @@
-# security-client-rs
+# crabana
 
 An async Rust client for the Kibana HTTP API, focused on security operations: detection rules, exception lists, cases, Fleet, spaces and roles.
 
@@ -25,7 +25,7 @@ Routes without a named builder are reachable through `Kibana::request`.
 
 ```toml
 [dependencies]
-security-client-rs = "0.1"
+crabana = "0.1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -34,7 +34,7 @@ The optional `tracing` feature emits a debug event per request with the endpoint
 ## Usage
 
 ```rust
-use security_client_rs::{
+use crabana::{
     Kibana,
     http::{Credentials, TransportBuilder, Url},
     security::{QueryRule, Severity},
@@ -65,7 +65,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Export and import, including partial failures | [transfer.rs](examples/transfer.rs) |
 | Retry reads and reconcile uncertain writes | [recovery.rs](examples/recovery.rs) |
 
-The [API documentation](https://docs.rs/security-client-rs) covers each module's workflows and Kibana's quirks: concurrency tokens, partial import failures, Fleet's asynchronous actions and policy formats.
+The [API documentation](https://docs.rs/crabana) covers each module's workflows and Kibana's quirks: concurrency tokens, partial import failures, Fleet's asynchronous actions and policy formats.
 
 ## Behavior to know
 
@@ -87,7 +87,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for tests, the live deployment suite and 
 
 ## License
 
-Copyright (c) 2026 security-client-rs contributors.
+Copyright (c) 2026 crabana contributors.
 
 Licensed under the [Apache License 2.0](LICENSE-APACHE).
 

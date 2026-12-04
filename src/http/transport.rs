@@ -217,7 +217,7 @@ impl TransportBuilder {
         headers.insert("kbn-xsrf", HeaderValue::from_static("security-client-rs"));
         headers.insert(
             USER_AGENT,
-            HeaderValue::from_static(concat!("security-client-rs/", env!("CARGO_PKG_VERSION"))),
+            HeaderValue::from_static(concat!("crabana/", env!("CARGO_PKG_VERSION"))),
         );
         if let Some(credentials) = &self.credentials {
             headers.insert(AUTHORIZATION, credentials.header()?);
