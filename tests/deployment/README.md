@@ -36,7 +36,7 @@ Each file in `profiles/` pins every container image by digest and every package 
 
 ## Snapshot
 
-`.github/workflows/snapshot.yml` runs nightly against the newest unreleased stack version, to catch breakage before a release. `snapshot_profile.py` pins that day's Elasticsearch, Kibana and Agent images by digest and copies the remaining locks from the newest profile. The generated profile is kept with the results, not in `profiles/`, so it is not a supported target. The workflow never runs on pull requests, so a failure does not block a merge.
+`.github/workflows/snapshot.yml` runs nightly against the newest unreleased stack version, to catch breakage before a release. `snapshot_profile.py` pins that day's Elasticsearch, Kibana and Agent images by digest. Packages that the snapshot's Kibana bundles, according to `fleet_packages.json` at its build commit, are locked to the bundled version and checksummed on download, because Fleet refuses to install an older one. The remaining locks are copied from the newest profile. The generated profile is kept with the results, not in `profiles/`, so it is not a supported target. The workflow never runs on pull requests, so a failure does not block a merge.
 
 ```sh
 uv run python tests/deployment/snapshot_profile.py --output /tmp/snapshot-basic.json

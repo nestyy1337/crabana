@@ -42,7 +42,7 @@ jobs:
         run: |
           mkdir -p '${{ runner.temp }}/deployment-results'
           uv run python tests/deployment/snapshot_profile.py --output '${{ runner.temp }}/deployment-results/snapshot-basic.json' ${VERSION:+--version "$VERSION"}
-          jq -r '"Snapshot: \(.version)\n\n```json\n\(.images | tojson)\n```"' '${{ runner.temp }}/deployment-results/snapshot-basic.json' >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"Snapshot: \(.version)\n\n```json\n\({images, packages} | tojson)\n```"' '${{ runner.temp }}/deployment-results/snapshot-basic.json' >> "$GITHUB_STEP_SUMMARY"
       - name: Test deployment
         run: uv run python -u tests/deployment/run.py --profile-file '${{ runner.temp }}/deployment-results/snapshot-basic.json' --artifacts '${{ runner.temp }}/deployment-results'
       - name: Retain results, including failures
