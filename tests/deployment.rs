@@ -1,5 +1,4 @@
 //! Executed by tests/deployment/run.py against a disposable, digest-locked stack.
-use futures_util::TryStreamExt;
 use crabana::{
     Error, Kibana, Result,
     exceptions::{Entry, ListSelector, NewItem, NewList, Operator},
@@ -11,6 +10,7 @@ use crabana::{
     poll::{PollOptions, WaitOutcome},
     security::{QueryRule, RuleSelector},
 };
+use futures_util::TryStreamExt;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 

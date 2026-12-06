@@ -92,8 +92,7 @@ async fn requests_are_traced_without_secrets() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let closed = format!("http://{}", listener.local_addr().unwrap());
     drop(listener);
-    let unreachable =
-        Kibana::new(crabana::http::Transport::single_node(&closed).unwrap());
+    let unreachable = Kibana::new(crabana::http::Transport::single_node(&closed).unwrap());
     let _ = unreachable
         .cases()
         .find()
@@ -118,10 +117,7 @@ async fn requests_are_traced_without_secrets() {
             )
             .await
             .unwrap_err();
-        assert!(matches!(
-            error,
-            crabana::Error::InvalidRequest(_)
-        ));
+        assert!(matches!(error, crabana::Error::InvalidRequest(_)));
     }
 
     let output = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();

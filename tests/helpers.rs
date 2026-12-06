@@ -3,13 +3,13 @@ mod common;
 use std::time::Duration;
 
 use common::Mock;
-use futures_util::TryStreamExt;
 use crabana::{
     Error,
     fleet::{ActionStatus, UploadStatus},
     pagination::Page,
     poll::{PollOptions, WaitOutcome},
 };
+use futures_util::TryStreamExt;
 use serde_json::{Value, json};
 
 fn rule(id: usize) -> Value {

@@ -4,7 +4,6 @@ use std::fmt::Write as _;
 use std::time::Duration;
 
 use common::Mock;
-use futures_util::TryStreamExt;
 use crabana::{
     Error, Kibana, Scope,
     http::{
@@ -13,6 +12,7 @@ use crabana::{
     },
     security::Severity,
 };
+use futures_util::TryStreamExt;
 use serde_json::{Value, json};
 
 fn transport(url: &str) -> TransportBuilder {

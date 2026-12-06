@@ -1,9 +1,9 @@
 //! Reads whole collections with `items()` and `pages()` instead of paging by hand.
-use futures_util::TryStreamExt;
 use crabana::{
     Kibana,
     http::{Credentials, TransportBuilder, Url},
 };
+use futures_util::TryStreamExt;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
