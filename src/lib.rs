@@ -14,12 +14,12 @@
 //!     .build()?;
 //! let client = Kibana::new(transport).space("soc")?;
 //!
-//! let page = client.security().find_rules().per_page(100).send().await?.json().await?;
+//! let page = client.security().find_rules().per_page(100).send_json().await?;
 //! println!("{} rules", page.total);
 //!
 //! let rule = QueryRule::new("Failed logins", "Repeated failures", "event.outcome: failure")
 //!     .severity(Severity::High);
-//! let created = client.security().create_rule(&rule).send().await?.json().await?;
+//! let created = client.security().create_rule(&rule).send_json().await?;
 //! assert!(!created.enabled);
 //! # Ok(())
 //! # }
@@ -67,6 +67,8 @@ pub mod security;
 pub mod spaces;
 
 pub use client::{Kibana, Scope, SortOrder, Status};
-pub use error::{DecodeError, Error, ImportError, ImportFailure, Result, TransportError};
+pub use error::{
+    DecodeError, Error, ImportError, ImportFailure, Result, ResultExt, TransportError,
+};
 pub use http::Transport;
 pub use request::Request;

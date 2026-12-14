@@ -11,6 +11,19 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 - `exceptions::query` and `exceptions::item_query` build the Elasticsearch query matching what exception items suppress, as Kibana builds it, to preview an exception against existing alerts.
 - `Error::is_conflict` for HTTP 409 responses.
 - Typed `DetectionRule::exceptions_list`, `created_by` and `updated_by`, and `ExceptionItem::created_at`, `created_by`, `updated_at` and `updated_by`.
+- `send_json()` on every endpoint builder with a JSON response, and `Request::send_json::<T>()`, to send and decode in one step.
+- `TransportBuilder::display_error_messages` adds Kibana's error `message`, shortened and on one line, to the `Display` of `Error::Api`. It is off by default.
+- `Error::is_not_found` and `Error::is_forbidden`.
+- `Security::set_alert_status` sets alert workflow status by alert ID, with typed `AlertStatus` and `AlertStatusUpdate`.
+- `Cases::alerts` lists a case's attached alerts, `AlertAttachment` attaches alerts with `add_comment`, and `Case::total_alerts` counts them.
+- `roles::Feature` for `GET /api/features` through `Kibana::request`, and `KibanaPrivilege::grant` for feature privileges.
+- `Agent::host_name`, `agent_version` and `tag_list`, and `AlertSearch::aggregation`.
+- `poll::wait` is public, and `pagination` re-exports `StreamExt` and `TryStreamExt`.
+- `QueryRule` builds threshold, EQL and new terms rules, supports threat mappings, references, notes and signal limits, and exposes configured fields. `Security::update_rule` replaces a complete definition by ID.
+- `ExportRules::send_export` keeps the NDJSON file and decodes its summary, including missing rule IDs. Alert searches can decode caller-defined hits and aggregations.
+- `Fleet::reassign_agent_action` returns a trackable submission for one agent. `Fleet::wait_for_success` rejects dry runs, incomplete actions and partial failures.
+- `NewAgentPolicy::id` and `NewPackagePolicy::id` set stable IDs on creation.
+- `ResultExt::optional` maps only HTTP 404 to `None`. Exception entries and list references now support equality.
 
 ### Changed
 
@@ -19,6 +32,15 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 - `Security::find_rules` sorts by `created_at`, ascending, unless `sort_field` is set. Unsorted, Kibana pages rules in an unstable order: paging 1846 rules by 100 returned only 1410 distinct rules.
 - The newly typed rule and item fields are no longer in `extra`.
 - `Fleet::find_agent_policies` no longer requests agent counts, because Kibana 8.19 rejects `withAgentCount`. Call `with_agent_count(true)` to populate `AgentPolicy::agents`.
+- `DetectionRule::risk_score` is `u8` instead of `f64`, so a rule read back serializes as Kibana sent it. `DetectionRule::severity` and `Case::severity` are `Severity`, and `Case::status` is `CaseStatus`. `Severity` is ordered and, like `CaseStatus`, has a public `as_str` and `Display`.
+- Docs no longer promise behaviour Kibana 9.5.5 does not have: package-policy updates are not rejected for a stale `version`, `Cases::find_comments` returns user comments only, and `Spaces::update` merges instead of replacing.
+- `RoleDefinition::new` takes `ElasticsearchPrivileges` instead of JSON. Space color and initials are fields rather than entries in `extra`. `Feature::privilege_names` includes minimal and sub-feature privileges.
+- Agent counts and embedded package policies are typed. Package policy inputs are a full array by default, including after creation and replacement. Request keyed, read-only inputs with `get_package_policy(id).simplified()`.
+- An explicit `QueryRule::exceptions_list(vec![])` sends an empty array instead of omitting the field.
+
+### Fixed
+
+- `Fleet::wait_for_agent_policy` rejects a stale revision higher than the target policy has reached. Equal revisions across policies remain indistinguishable in Kibana.
 
 ## 0.1.0 - 2026-10-01
 

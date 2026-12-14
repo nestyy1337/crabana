@@ -64,6 +64,14 @@ pub enum WaitOutcome<T> {
 }
 
 impl<T> WaitOutcome<T> {
+    pub(crate) fn map<U>(self, f: impl FnOnce(T) -> U) -> WaitOutcome<U> {
+        match self {
+            Self::Finished(value) => WaitOutcome::Finished(f(value)),
+            Self::TimedOut { last } => WaitOutcome::TimedOut { last: last.map(f) },
+            Self::Vanished { last } => WaitOutcome::Vanished { last: f(last) },
+        }
+    }
+
     /// Returns the state only for [`Self::Finished`]. This says that waiting ended,
     /// not that the operation succeeded. Use [`Self::last`] to inspect a state
     /// retained after a timeout or disappearance.
@@ -85,8 +93,32 @@ impl<T> WaitOutcome<T> {
 
 /// Calls `observe` until it reports a state accepted by `finished` or the deadline passes.
 /// `observe` returns `None` while the resource is not visible. A resource that
-/// is not visible after having been observed ends the wait as vanished.
-pub(crate) async fn wait<T, F, Fut>(
+/// is not visible after having been observed ends the wait as vanished. An
+/// error from `observe` ends the wait with that error.
+///
+/// The named waits, such as Fleet's action waits, are built on this. Use it
+/// for other eventual states, such as a copied rule's first run:
+///
+/// ```no_run
+/// use std::time::Duration;
+/// use crabana::{poll::{wait, PollOptions}, security::RuleSelector};
+///
+/// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
+/// let options = PollOptions::new(Duration::from_secs(120));
+/// let outcome = wait(
+///     options,
+///     || async {
+///         let rule = client.security().get_rule(RuleSelector::RuleId("ssh-bruteforce")).send_json().await?;
+///         Ok(Some(rule))
+///     },
+///     |rule| rule.execution_summary.is_some(),
+/// )
+/// .await?;
+/// # let _ = outcome;
+/// # Ok(())
+/// # }
+/// ```
+pub async fn wait<T, F, Fut>(
     options: PollOptions,
     mut observe: F,
     finished: impl Fn(&T) -> bool,

@@ -2,16 +2,16 @@
 use std::time::Duration;
 
 use crabana::{
-    Kibana, Result,
+    Kibana, Result, Scope,
     cases::{CaseComment, CasePatch, CaseStatus, NewCase},
     exceptions::{
         Comment, Entry, ItemSelector, ListSelector, NamespaceType, NewItem, NewList, Operator,
         OsType,
     },
     fleet::{NewAgentPolicy, NewPackagePolicy, PackageRef},
-    http::{Certificate, Credentials, TransportBuilder, Url},
-    roles::{KibanaPrivilege, RoleDefinition},
-    security::{QueryRule, RuleSelector},
+    http::{Certificate, Credentials, Method, TransportBuilder, Url},
+    roles::{ElasticsearchPrivileges, Feature, KibanaPrivilege, RoleDefinition},
+    security::{AlertStatus, QueryRule, RuleSelector},
     spaces::Space,
 };
 
@@ -535,13 +535,15 @@ async fn detection_rules_crud_export_import_and_space_isolation() {
             .json()
             .await?;
         assert_eq!(updated.name, "Updated rule");
-        let bytes = security
+        let missing = format!("unknown-{}", uuid::Uuid::new_v4());
+        let export = security
             .export_rules()
-            .rule_ids([&rule.rule_id])
-            .send()
-            .await?
-            .bytes()
+            .rule_ids([&rule.rule_id, &missing])
+            .send_export()
             .await?;
+        assert_eq!(export.summary.exported_rules_count, 1);
+        assert_eq!(export.summary.missing_rules[0].rule_id, missing);
+        let bytes = export.ndjson;
         assert!(String::from_utf8_lossy(&bytes).contains(&rule.rule_id));
         let duplicate = security
             .import_rules(bytes.to_vec())
@@ -609,6 +611,31 @@ async fn detection_rules_crud_export_import_and_space_isolation() {
             .delete_rule(RuleSelector::RuleId(&rule.rule_id))
             .send()
             .await?;
+
+        for definition in [
+            QueryRule::new("Login failures", "Per source", "event.outcome: failure")
+                .threshold(["source.ip"], 10)?,
+            QueryRule::new("New login", "Per user", "event.outcome: success")
+                .new_terms(["user.name", "source.ip"], "now-7d")?,
+            QueryRule::eql(
+                "Logins",
+                "Successful logins",
+                r#"authentication where event.outcome == "success""#,
+            ),
+        ] {
+            let request = definition.rule_id(format!("krs-{}", uuid::Uuid::new_v4()));
+            let created = security.create_rule(&request).send_json().await?;
+            assert_eq!(created.rule_type, request.rule_type());
+
+            let replacement = request.tags(["managed"]);
+            let updated = security.update_rule(&replacement).send_json().await?;
+            assert_eq!(updated.id, created.id);
+            assert_eq!(updated.tags, ["managed"]);
+            security
+                .delete_rule(RuleSelector::Id(&created.id))
+                .send()
+                .await?;
+        }
         Ok(())
     }
     .await;
@@ -642,7 +669,7 @@ async fn security_cases_comments_and_version_conflicts() {
                 .unwrap()
         };
         let changed = cases.update([change()]).send().await?.json().await?;
-        assert_eq!(changed[0].status, "in-progress");
+        assert_eq!(changed[0].status, CaseStatus::InProgress);
         assert_eq!(changed[0].extra["category"], "Authentication");
         assert_eq!(status(cases.update([change()]).send().await), 409);
         let commented = cases
@@ -667,7 +694,19 @@ async fn security_cases_comments_and_version_conflicts() {
             cases.get(&case.id).send().await?.json().await?.title,
             case.title
         );
+        assert!(cases.alerts(&case.id).send_json().await?.is_empty());
+
+        // An unknown alert ID is not an error; the summary shows nothing changed.
+        let update = client
+            .security()
+            .set_alert_status(AlertStatus::Acknowledged, ["krs-test-no-such-alert"])
+            .send_json()
+            .await?;
+        assert_eq!((update.total, update.updated), (0, 0));
+
         cases.delete([&case.id]).send().await?;
+        let error = cases.get(&case.id).send_json().await.unwrap_err();
+        assert!(error.is_not_found(), "{error:?}");
         Ok(())
     }
     .await;
@@ -688,6 +727,7 @@ async fn fleet_policy_and_integration_lifecycle() {
         let setup = fleet.setup().send().await?.json().await?;
         assert_eq!(setup["isInitialized"], true);
         let request = NewAgentPolicy::new("Test SOC endpoints", "default")
+            .id(format!("krs-endpoints-{space_id}"))
             .description("Retain policy settings when renamed")
             .inactivity_timeout(3600)
             .monitoring_enabled(["logs"]);
@@ -698,6 +738,7 @@ async fn fleet_policy_and_integration_lifecycle() {
             .json()
             .await?
             .item;
+        assert_eq!(policy.id, format!("krs-endpoints-{space_id}"));
         let fetched = fleet
             .get_agent_policy(&policy.id)
             .send()
@@ -819,6 +860,7 @@ async fn fleet_policy_and_integration_lifecycle() {
                 "default",
                 PackageRef::new(&package.name, &package.version),
             )
+            .id(format!("krs-integration-{space_id}"))
             .policy_id(&policy.id)
             .description(description)
         };
@@ -830,6 +872,15 @@ async fn fleet_policy_and_integration_lifecycle() {
             .await?
             .item;
         assert_eq!(attached.package.name, "system");
+        assert_eq!(attached.id, format!("krs-integration-{space_id}"));
+        assert!(attached.version.is_some());
+        let simplified = fleet
+            .get_package_policy(&attached.id)
+            .simplified()
+            .send_json()
+            .await?
+            .item;
+        assert_eq!(simplified.id, attached.id);
         let populated = fleet.find_agent_policies().send().await?.json().await?;
         let listed = populated.items.iter().find(|p| p.id == policy.id).unwrap();
         assert_eq!(listed.package_policies.len(), 1);
@@ -875,8 +926,8 @@ async fn fleet_policy_and_integration_lifecycle() {
         );
         assert_eq!(edited.name, renamed);
         assert_eq!(
-            edited.inputs.as_array().map(Vec::len),
-            current.inputs.as_array().map(Vec::len),
+            edited.inputs.len(),
+            current.inputs.len(),
             "a full-format edit keeps the inputs"
         );
         assert_eq!(
@@ -908,7 +959,13 @@ async fn fleet_policy_and_integration_lifecycle() {
             .await?;
         assert!(download.contains(&policy.id));
         assert_eq!(fleet.find_agents().send().await?.json().await?.total, 0);
-        fleet.agent_status().send().await?;
+        let counts = fleet
+            .agent_status()
+            .policy_id(&policy.id)
+            .send_json()
+            .await?
+            .results;
+        assert_eq!(counts.all, 0);
         fleet.list_outputs().send().await?;
         fleet.delete_package_policy(&attached.id).send().await?;
         fleet.delete_agent_policy(&policy.id).send().await?;
@@ -929,11 +986,39 @@ async fn roles_are_global_and_roundtrip_space_privileges() {
     let result: Result<()> = async {
         let mut updated_space = root.spaces().get(&space_id).send().await?.json().await?;
         updated_space.name = "Updated integration-test space".into();
+        updated_space.description = None;
         scoped
             .spaces()
             .update(&space_id, &updated_space)
             .send()
             .await?;
+
+        // Kibana merges space updates: a missing description is kept, and only
+        // an empty one clears it.
+        let stored = root.spaces().get(&space_id).send_json().await?;
+        assert_eq!(
+            stored.description.as_deref(),
+            Some("crabana integration test")
+        );
+        updated_space.description = Some(String::new());
+        root.spaces()
+            .update(&space_id, &updated_space)
+            .send()
+            .await?;
+        let stored = root.spaces().get(&space_id).send_json().await?;
+        assert_eq!(stored.description.as_deref().unwrap_or_default(), "");
+
+        let features: Vec<Feature> = root
+            .request(Method::GET, Scope::Global, &["api", "features"])
+            .send_json()
+            .await?;
+        assert!(
+            features
+                .iter()
+                .any(|feature| feature.privilege_names().any(|name| name == "read")),
+            "{} features, none with a read privilege",
+            features.len()
+        );
         assert!(
             scoped
                 .spaces()
@@ -946,7 +1031,7 @@ async fn roles_are_global_and_roundtrip_space_privileges() {
                 .any(|s| s.id == space_id && s.name == updated_space.name)
         );
         let mut definition = RoleDefinition::new(
-            serde_json::json!({"cluster": [], "indices": []}),
+            ElasticsearchPrivileges::default(),
             vec![KibanaPrivilege::new(
                 vec![space_id.clone()],
                 vec!["read".into()],

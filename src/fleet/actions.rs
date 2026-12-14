@@ -3,11 +3,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::{Fleet, Items};
-use crate::{
-    Scope,
-    http::{Method, Raw},
-    request::endpoint,
-};
+use crate::{Scope, http::Method, request::endpoint};
 
 /// The state of an agent action. States added by newer Kibana versions are
 /// kept as [`Unknown`](Self::Unknown).
@@ -164,6 +160,11 @@ impl AgentActionStatus {
     /// See [`ActionStatus::is_finished`]. Check the failure counts too.
     pub fn is_finished(&self) -> bool {
         self.status.is_finished()
+    }
+
+    /// Fleet marked the action complete and reported no failed agents.
+    pub fn succeeded(&self) -> bool {
+        self.status == ActionStatus::Complete && self.nb_agents_failed == 0
     }
 }
 

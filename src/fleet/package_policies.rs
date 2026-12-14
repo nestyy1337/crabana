@@ -26,13 +26,14 @@ impl PackageRef {
     }
 }
 
-/// A package policy as Kibana returns it. Reads use Fleet's full format;
-/// creation and simplified replacement responses use the simplified format.
+/// A package policy in Fleet's full (legacy) format by default. [`NewPackagePolicy`]
+/// uses the simplified format for writes, but the response includes full inputs
+/// so it can be edited without fetching it again.
 ///
 /// `Debug` output omits inputs, variables and other fields, which can hold credentials.
 #[derive(Clone, Deserialize, Serialize)]
 #[non_exhaustive]
-pub struct PackagePolicy {
+pub struct PackagePolicy<I = Vec<Value>> {
     pub id: String,
     pub name: String,
     pub namespace: String,
@@ -45,27 +46,37 @@ pub struct PackagePolicy {
     pub package: PackageRef,
     #[serde(default)]
     pub policy_ids: Vec<String>,
-    /// Full-format inputs are an array; simplified inputs are an object keyed by input name.
-    #[serde(default)]
-    pub inputs: Value,
+    /// Full inputs are an array. [`SimplifiedPackagePolicy`] uses input names as keys instead.
+    pub inputs: I,
     /// Package-level variables.
     #[serde(default)]
     pub vars: Option<Value>,
-    /// Opaque concurrency token, sent back by [`PackagePolicy::edit`].
+    /// Opaque concurrency token, sent back by [`PackagePolicy::edit`]. Kibana
+    /// does not enforce it on updates; see [`PackagePolicyEdit`].
     #[serde(default)]
     pub version: Option<String>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
+/// Compact response requested by [`GetPackagePolicy::simplified`].
+/// It omits information needed to round-trip a full policy edit.
+///
+/// ```compile_fail,E0599
+/// # use crabana::fleet::SimplifiedPackagePolicy;
+/// # fn rename(policy: &SimplifiedPackagePolicy) {
+/// // Only a full policy has the inputs needed for an edit.
+/// let _ = policy.edit();
+/// # }
+/// ```
+pub type SimplifiedPackagePolicy = PackagePolicy<BTreeMap<String, Value>>;
+
 impl PackagePolicy {
     /// A replacement for this policy in the full format. It keeps the current
     /// inputs, variables and assignments until changed, and is bound to the
     /// policy's ID and concurrency token.
-    /// If the response has simplified inputs, fetch the full policy with
-    /// [`Fleet::get_package_policy`] before editing it. Sending an edit requires
-    /// full inputs and a nonempty concurrency token; construction does not check
-    /// them. Response-only `compiled_input` fields are removed from the inputs.
+    /// Sending an edit requires a nonempty version token; construction does not
+    /// check it. Response-only `compiled_input` fields are removed from the inputs.
     ///
     /// ```
     /// use crabana::fleet::PackagePolicy;
@@ -98,23 +109,20 @@ impl PackagePolicy {
             inputs: editable_inputs(self.inputs.clone()),
             vars: self.vars.clone(),
             version: self.version.clone(),
-            full_format: self.inputs.is_array(),
         }
     }
 }
 
-fn editable_inputs(mut inputs: Value) -> Value {
-    if let Some(inputs) = inputs.as_array_mut() {
-        for input in inputs {
-            if let Some(input) = input.as_object_mut() {
-                input.remove("compiled_input");
-            }
+fn editable_inputs(mut inputs: Vec<Value>) -> Vec<Value> {
+    for input in &mut inputs {
+        if let Some(input) = input.as_object_mut() {
+            input.remove("compiled_input");
         }
     }
     inputs
 }
 
-impl fmt::Debug for PackagePolicy {
+impl<I> fmt::Debug for PackagePolicy<I> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("PackagePolicy")
             .field("id", &self.id)
@@ -131,8 +139,13 @@ impl fmt::Debug for PackagePolicy {
 /// Changes to a retrieved package policy, created by [`PackagePolicy::edit`]
 /// and sent with [`Fleet::update_package_policy`] in the full format.
 ///
-/// A policy changed since it was read fails with HTTP 409; read it again and
-/// reapply the change. `Debug` output omits inputs and variables.
+/// The edit carries the policy's `version` token, but Kibana does not check it:
+/// 9.5.5 applied updates sent with a stale token and with a made-up one, with
+/// HTTP 200 (checked live). An edit can therefore overwrite a change made since
+/// the policy was read. When that matters, read the policy again just before
+/// sending and compare its `version` with the one the edit was made from; the
+/// check narrows the window but cannot close it. `Debug` output omits inputs
+/// and variables.
 #[derive(Clone, Serialize)]
 pub struct PackagePolicyEdit {
     #[serde(skip)]
@@ -145,14 +158,11 @@ pub struct PackagePolicyEdit {
     enabled: Option<bool>,
     package: PackageRef,
     policy_ids: Vec<String>,
-    #[serde(skip_serializing_if = "Value::is_null")]
-    inputs: Value,
+    inputs: Vec<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     vars: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     version: Option<String>,
-    #[serde(skip)]
-    full_format: bool,
 }
 
 impl PackagePolicyEdit {
@@ -184,7 +194,7 @@ impl PackagePolicyEdit {
 
     /// Replaces the inputs with a full-format array, typically a modified copy
     /// of [`PackagePolicy::inputs`].
-    pub fn inputs(mut self, inputs: Value) -> Self {
+    pub fn inputs(mut self, inputs: Vec<Value>) -> Self {
         self.inputs = editable_inputs(inputs);
         self
     }
@@ -320,6 +330,8 @@ impl fmt::Debug for PolicyStream {
 /// Unset inputs use package defaults. `Debug` output omits variable values.
 #[derive(Clone, Debug, Serialize)]
 pub struct NewPackagePolicy {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
     name: String,
     namespace: String,
     policy_ids: Vec<String>,
@@ -332,6 +344,7 @@ pub struct NewPackagePolicy {
 impl NewPackagePolicy {
     pub fn new(name: impl Into<String>, namespace: impl Into<String>, package: PackageRef) -> Self {
         Self {
+            id: None,
             name: name.into(),
             namespace: namespace.into(),
             policy_ids: Vec::new(),
@@ -339,6 +352,13 @@ impl NewPackagePolicy {
             inputs: BTreeMap::new(),
             description: None,
         }
+    }
+
+    /// Selects the package policy's own ID, not the agent policy it belongs
+    /// to. If omitted on creation, Fleet generates an ID.
+    pub fn id(mut self, id: impl Into<String>) -> Self {
+        self.id = Some(id.into());
+        self
     }
 
     /// Assigns the package policy to an agent policy. Repeat for several policies.
@@ -361,6 +381,7 @@ impl NewPackagePolicy {
     /// Replaces the whole of package policy `id` with this definition. Existing
     /// configuration this definition does not set reverts to package defaults;
     /// to change a retrieved policy instead, use [`PackagePolicy::edit`].
+    /// An explicit [`Self::id`] must match the replacement ID.
     pub fn replacing<'p>(&'p self, id: &'p str) -> PackagePolicyUpdate<'p> {
         PackagePolicyUpdate::Replace { id, policy: self }
     }
@@ -384,8 +405,25 @@ impl<'a> Fleet<'a> {
     }
 
     /// Creates a package policy from a [`NewPackagePolicy`] or equivalent JSON
-    /// in the simplified format. The response is also simplified; fetch it with
-    /// [`get_package_policy`](Self::get_package_policy) before editing it.
+    /// in the simplified format. Requests the full response for subsequent edits.
+    ///
+    /// ```no_run
+    /// # async fn create(client: &crabana::Kibana) -> crabana::Result<()> {
+    /// use crabana::fleet::{NewAgentPolicy, NewPackagePolicy, PackageRef};
+    ///
+    /// let fleet = client.fleet();
+    /// let policy = NewAgentPolicy::new("Linux", "default").id("linux");
+    /// fleet.create_agent_policy(&policy).sys_monitoring(false).send().await?;
+    ///
+    /// let system = NewPackagePolicy::new("system-1", "default", PackageRef::new("system", "2.24.0"))
+    ///     .id("linux-system")
+    ///     .policy_id("linux");
+    /// let created = fleet.create_package_policy(&system).send_json().await?.item;
+    /// let edit = created.edit().description("Linux hosts");
+    /// fleet.update_package_policy(&edit).send().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn create_package_policy<B: Serialize + ?Sized>(
         &self,
         policy: &B,
@@ -397,7 +435,7 @@ impl<'a> Fleet<'a> {
                     Scope::Space,
                     &["api", "fleet", "package_policies"],
                 )
-                .param("format", "simplified")
+                .param("format", "legacy")
                 .json(policy),
         )
     }
@@ -405,8 +443,9 @@ impl<'a> Fleet<'a> {
     /// Replaces a package policy, either with a [`PackagePolicyEdit`] of a
     /// retrieved policy, sent in the full format with its concurrency token, or
     /// with a simplified definition from [`NewPackagePolicy::replacing`].
-    /// Edits with simplified inputs or a missing/empty concurrency token fail
-    /// locally with [`crate::Error::InvalidRequest`].
+    /// Edits with a missing/empty concurrency token fail locally with
+    /// [`crate::Error::InvalidRequest`]. Kibana itself does not
+    /// reject stale tokens, so this is not a conflict check; see [`PackagePolicyEdit`].
     pub fn update_package_policy<'p>(
         &self,
         update: impl Into<PackagePolicyUpdate<'p>>,
@@ -422,21 +461,13 @@ impl<'a> Fleet<'a> {
             &["api", "fleet", "package_policies", id],
         );
         UpdatePackagePolicy(match update {
-            PackagePolicyUpdate::Edit(edit) => {
-                let request = if edit.full_format && edit.inputs.is_array() {
-                    request
-                } else {
-                    request.invalid(
-                        "package-policy edits require full inputs; fetch the policy with get_package_policy before editing it".into(),
-                    )
-                };
-                request
-                    .nonempty("version", edit.version.as_deref().unwrap_or_default())
-                    .json(edit)
-            }
-            PackagePolicyUpdate::Replace { policy, .. } => {
-                request.param("format", "simplified").json(policy)
-            }
+            PackagePolicyUpdate::Edit(edit) => request
+                .nonempty("version", edit.version.as_deref().unwrap_or_default())
+                .json(edit),
+            PackagePolicyUpdate::Replace { policy, .. } => request
+                .param("format", "legacy")
+                .json(policy)
+                .check_body_id(id, false),
         })
     }
 
@@ -457,6 +488,19 @@ endpoint! {
 endpoint! {
     /// `GET /api/fleet/package_policies/{packagePolicyId}`
     GetPackagePolicy => Item<PackagePolicy>
+}
+
+impl<'a> GetPackagePolicy<'a> {
+    /// Requests inputs keyed by name, without the full configuration needed by
+    /// [`PackagePolicy::edit`]. Omit this call to get an editable policy.
+    pub fn simplified(self) -> GetSimplifiedPackagePolicy<'a> {
+        GetSimplifiedPackagePolicy(self.0.param("format", "simplified"))
+    }
+}
+
+endpoint! {
+    /// `GET /api/fleet/package_policies/{packagePolicyId}?format=simplified`
+    GetSimplifiedPackagePolicy => Item<SimplifiedPackagePolicy>
 }
 
 endpoint! {

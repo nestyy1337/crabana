@@ -4,15 +4,14 @@
 //! from the latest read. The owner identifies the Kibana solution handling the
 //! case; comments must use the same owner. [`NewCase::security`] and
 //! [`SECURITY_OWNER`] select the Security solution.
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Error, Kibana, Result, Scope, SortOrder,
-    http::{Empty, Method},
-    pagination::paginated,
-    request::endpoint,
-    security::Severity,
+    Error, Kibana, Result, Scope, SortOrder, http::Method, pagination::paginated,
+    request::endpoint, security::Severity,
 };
 
 /// The case owner used by the Security solution.
@@ -28,19 +27,23 @@ pub struct Case {
     pub title: String,
     pub description: String,
     pub owner: String,
-    pub status: String,
-    pub severity: String,
+    pub status: CaseStatus,
+    pub severity: Severity,
     pub tags: Vec<String>,
     pub created_at: String,
     #[serde(default)]
     pub updated_at: Option<String>,
+    /// User comments only; alerts are counted by [`Self::total_alerts`].
     #[serde(rename = "totalComment", default)]
     pub total_comments: u64,
+    /// Distinct alerts attached to the case.
+    #[serde(rename = "totalAlerts", default)]
+    pub total_alerts: u64,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum CaseStatus {
     Open,
@@ -49,12 +52,19 @@ pub enum CaseStatus {
 }
 
 impl CaseStatus {
-    fn as_str(self) -> &'static str {
+    /// The name Kibana uses, such as `in-progress`.
+    pub fn as_str(self) -> &'static str {
         match self {
             Self::Open => "open",
             Self::InProgress => "in-progress",
             Self::Closed => "closed",
         }
+    }
+}
+
+impl fmt::Display for CaseStatus {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.pad(self.as_str())
     }
 }
 
@@ -215,6 +225,76 @@ impl CaseComment {
     }
 }
 
+/// Detection alerts to attach with [`Cases::add_comment`].
+///
+/// Each alert is its `_id` and `_index` from [`crate::security::Security::search_alerts`].
+/// Attaching an alert that is already on the case succeeds without adding it
+/// twice. Kibana links the attachment to the rule named by [`Self::rule`]; without
+/// it the case shows the alerts with no rule.
+#[derive(Clone, Debug, Serialize)]
+pub struct AlertAttachment {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    owner: String,
+    #[serde(rename = "alertId")]
+    alert_ids: Vec<String>,
+    index: Vec<String>,
+    rule: AlertRule,
+}
+
+/// Kibana requires the `rule` object on alert attachments, with null fields
+/// when the rule is unknown.
+#[derive(Clone, Debug, Default, Serialize)]
+struct AlertRule {
+    id: Option<String>,
+    name: Option<String>,
+}
+
+impl AlertAttachment {
+    /// `owner` must match the case owner; `alerts` are `(_id, _index)` pairs.
+    pub fn new<I, A, X>(owner: impl Into<String>, alerts: I) -> Self
+    where
+        I: IntoIterator<Item = (A, X)>,
+        A: Into<String>,
+        X: Into<String>,
+    {
+        let (alert_ids, index) = alerts
+            .into_iter()
+            .map(|(id, index)| (id.into(), index.into()))
+            .unzip();
+        Self {
+            kind: "alert",
+            owner: owner.into(),
+            alert_ids,
+            index,
+            rule: AlertRule::default(),
+        }
+    }
+
+    /// The rule that raised the alerts: its saved-object `id`
+    /// (`kibana.alert.rule.uuid`) and name.
+    pub fn rule(mut self, id: impl Into<String>, name: impl Into<String>) -> Self {
+        self.rule = AlertRule {
+            id: Some(id.into()),
+            name: Some(name.into()),
+        };
+        self
+    }
+}
+
+/// An alert attached to a case, from [`Cases::alerts`].
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CaseAlert {
+    /// The alert's `_id`.
+    pub id: String,
+    pub index: String,
+    #[serde(default)]
+    pub attached_at: Option<String>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct CasePage {
@@ -230,7 +310,8 @@ pub struct CasePage {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct CommentPage {
-    /// User comments, alert attachments and other attachment types.
+    /// User comments. Kibana leaves alert attachments out of this route even
+    /// when the case has them; list those with [`Cases::alerts`].
     pub comments: Vec<Value>,
     pub page: u32,
     pub per_page: u32,
@@ -266,6 +347,7 @@ impl<'a> Cases<'a> {
     }
 
     /// Applies several versioned patches in one request.
+    /// Kibana can return HTTP 406 when nothing would change.
     pub fn update(&self, patches: impl IntoIterator<Item = CasePatch>) -> UpdateCases<'a> {
         let cases: Vec<CasePatch> = patches.into_iter().collect();
         UpdateCases(
@@ -285,7 +367,9 @@ impl<'a> Cases<'a> {
         )
     }
 
-    /// Adds a [`CaseComment`] or other attachment and returns the updated case.
+    /// Adds a [`CaseComment`], an [`AlertAttachment`] or other attachment JSON
+    /// and returns the updated case. Adding one changes the case version.
+    /// Attaching the same alert twice can succeed without adding a second copy.
     pub fn add_comment<B: Serialize + ?Sized>(&self, case_id: &str, comment: &B) -> AddComment<'a> {
         AddComment(
             self.0
@@ -298,6 +382,8 @@ impl<'a> Cases<'a> {
         )
     }
 
+    /// One page of the case's user comments. Alert attachments are not
+    /// included; see [`Self::alerts`].
     pub fn find_comments(&self, case_id: &str) -> FindComments<'a> {
         FindComments(self.0.request(
             Method::GET,
@@ -305,6 +391,20 @@ impl<'a> Cases<'a> {
             &["api", "cases", case_id, "comments", "_find"],
         ))
     }
+
+    /// Every alert attached to the case, without paging.
+    pub fn alerts(&self, case_id: &str) -> CaseAlerts<'a> {
+        CaseAlerts(self.0.request(
+            Method::GET,
+            Scope::Space,
+            &["api", "cases", case_id, "alerts"],
+        ))
+    }
+}
+
+endpoint! {
+    /// `GET /api/cases/{caseId}/alerts`
+    CaseAlerts => Vec<CaseAlert>
 }
 
 endpoint! {

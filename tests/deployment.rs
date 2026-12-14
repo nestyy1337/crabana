@@ -372,11 +372,12 @@ async fn wait_for_policy(client: &Kibana, agent_id: &str, policy: &str, revision
         .wait_for_agent_policy(agent_id, policy, revision, PollOptions::default())
         .await
         .unwrap();
-    if let WaitOutcome::TimedOut { last } = outcome {
-        panic!(
-            "Agent did not acknowledge policy {policy} revision {revision}; last state: {last:?}"
-        );
-    }
+    let WaitOutcome::Finished(agent) = outcome else {
+        panic!("Agent did not acknowledge policy {policy} revision {revision}: {outcome:?}");
+    };
+    // The test owns both policies and holds them fixed during the wait. A higher
+    // revision here belongs to the previous policy, not a concurrent update.
+    assert_eq!(agent.policy_revision, Some(revision), "{agent:?}");
 }
 
 async fn wait_for_action(client: &Kibana, result: BulkActionResult) -> AgentActionStatus {
@@ -513,14 +514,14 @@ async fn fleet_agent_bulk_actions_and_diagnostics() {
         .unwrap()
         .item;
     let task = fleet
-        .bulk_reassign_agents(ids(&[&agent_id]), &original.id)
-        .send()
-        .await
-        .unwrap()
-        .json()
+        .reassign_agent_action(&agent_id, &original.id)
+        .send_json()
         .await
         .unwrap();
-    successful_action(&wait_for_action(&client, task).await);
+    fleet
+        .wait_for_success(&task, PollOptions::default())
+        .await
+        .unwrap();
     wait_for_policy(&client, &agent_id, &original.id, original.revision).await;
 
     if kibana_at_least(9, 3) {

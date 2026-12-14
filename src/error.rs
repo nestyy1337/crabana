@@ -7,7 +7,35 @@ use serde_json::{Map, Value};
 
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// Treat a missing resource as an expected lookup result.
+pub trait ResultExt<T> {
+    /// Maps HTTP 404 to `None`, preserving all other failures. Use only when
+    /// a missing route or space can also be interpreted as absence.
+    ///
+    /// ```no_run
+    /// use crabana::ResultExt;
+    ///
+    /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
+    /// let space = client.spaces().get("soc").send_json().await.optional()?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    fn optional(self) -> Result<Option<T>>;
+}
+
+impl<T> ResultExt<T> for Result<T> {
+    fn optional(self) -> Result<Option<T>> {
+        match self {
+            Ok(value) => Ok(Some(value)),
+            Err(error) if error.is_not_found() => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+}
+
 /// One object that failed during an HTTP-successful rule or exception import.
+/// A malformed line can fail before Kibana extracts an ID. The response need
+/// not include either an identifier or a line number in that case.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[non_exhaustive]
 pub struct ImportFailure {
@@ -35,8 +63,12 @@ pub struct ImportError {
 
 /// Responses that fail keep their status and headers. Bodies may contain
 /// operational data, so neither `Display` nor `Debug` prints them, nor any
-/// response value quoted by a decoding error; read [`Error::body`] or
-/// [`DecodeError::inner`] deliberately.
+/// response value quoted by a decoding error; read [`Error::body`],
+/// [`Error::message`] or [`DecodeError::inner`] deliberately.
+///
+/// A command-line tool that wants Kibana's reason in every error message can
+/// opt in with [`TransportBuilder::display_error_messages`](crate::http::TransportBuilder::display_error_messages),
+/// which adds Kibana's `message` to the `Display` of [`Error::Api`].
 #[derive(thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
@@ -46,7 +78,7 @@ pub enum Error {
     InvalidRequest(String),
     #[error("HTTP transport failed: {0}")]
     Transport(#[source] TransportError),
-    #[error("Kibana returned HTTP {status}")]
+    #[error("Kibana returned HTTP {status}{}", reason_suffix(.reason.as_deref()))]
     #[non_exhaustive]
     Api {
         status: StatusCode,
@@ -58,6 +90,10 @@ pub enum Error {
         /// Reading the body failed after the status and headers arrived;
         /// `body` holds what was received.
         body_error: Option<TransportError>,
+        /// Kibana's `message`, shortened and stripped of control characters.
+        /// Kept, and shown by `Display`, only when the transport was built with
+        /// [`display_error_messages`](crate::http::TransportBuilder::display_error_messages).
+        reason: Option<String>,
     },
     /// A successful status and headers arrived, but reading the body failed.
     /// For a mutation this is evidence that Kibana accepted the request, not
@@ -118,6 +154,29 @@ impl Error {
         matches!(self, Self::Api { status, .. } if *status == StatusCode::CONFLICT)
     }
 
+    /// Whether Kibana answered HTTP 404, as for a missing rule, case, space or role.
+    ///
+    /// ```no_run
+    /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
+    /// let space = match client.spaces().get("soc").send_json().await {
+    ///     Ok(space) => Some(space),
+    ///     Err(error) if error.is_not_found() => None,
+    ///     Err(error) => return Err(error),
+    /// };
+    /// # let _ = space;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn is_not_found(&self) -> bool {
+        matches!(self, Self::Api { status, .. } if *status == StatusCode::NOT_FOUND)
+    }
+
+    /// Whether Kibana refused the request with HTTP 403 because the user lacks
+    /// a privilege. A missing or invalid credential is HTTP 401 instead.
+    pub fn is_forbidden(&self) -> bool {
+        matches!(self, Self::Api { status, .. } if *status == StatusCode::FORBIDDEN)
+    }
+
     /// The headers of a response that arrived.
     pub fn headers(&self) -> Option<&HeaderMap> {
         match self {
@@ -148,13 +207,13 @@ impl Error {
         }
     }
 
-    /// The `message` field of a Kibana JSON error body, when present.
+    /// The `message` field of a Kibana JSON error body, when present. It can
+    /// quote request values, such as a rule name or a rejected query.
     pub fn message(&self) -> Option<String> {
         let Self::Api { body, .. } = self else {
             return None;
         };
-        let value: serde_json::Value = serde_json::from_str(body).ok()?;
-        value.get("message")?.as_str().map(str::to_owned)
+        body_message(body)
     }
 
     /// The `Retry-After` delay of an error response, when given in seconds.
@@ -178,6 +237,36 @@ impl Error {
     }
 }
 
+/// The longest Kibana message [`Error::Api`] keeps for `Display`. Validation
+/// errors that list every union branch run to several kilobytes.
+const REASON_LIMIT: usize = 300;
+
+pub(crate) fn body_message(body: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(body).ok()?;
+    value.get("message")?.as_str().map(str::to_owned)
+}
+
+/// Kibana's message as one line of at most [`REASON_LIMIT`] characters, so a
+/// terminal or log line cannot be broken up or spoofed by the server's text.
+pub(crate) fn reason(body: &str) -> Option<String> {
+    let message = body_message(body)?;
+    let mut reason: String = message
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(REASON_LIMIT)
+        .collect();
+    if message.chars().count() > REASON_LIMIT {
+        reason.push_str("...");
+    }
+    Some(reason)
+}
+
+fn reason_suffix(reason: Option<&str>) -> String {
+    reason
+        .map(|reason| format!(": {reason}"))
+        .unwrap_or_default()
+}
+
 impl From<reqwest::Error> for Error {
     fn from(error: reqwest::Error) -> Self {
         Self::Transport(TransportError::from(error))
@@ -199,6 +288,7 @@ impl fmt::Debug for Error {
                 body,
                 truncated,
                 body_error,
+                reason: _,
             } => f
                 .debug_struct("Api")
                 .field("status", status)

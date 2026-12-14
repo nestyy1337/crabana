@@ -22,12 +22,18 @@ NON_ENDPOINTS = {
     "client.roles", "client.security", "client.space", "client.space_id", "client.spaces", "client.transport",
     "exceptions.edit", "exceptions.reference", "fleet.as_str", "fleet.edit", "fleet.edit_agent_policy", "fleet.is_finished",
     "fleet.wait_for_action", "fleet.wait_for_agent_policy", "fleet.wait_for_upload", "security.total",
+    "cases.as_str", "fleet.agent_version", "fleet.host_name", "fleet.tag_list", "roles.grant",
+    "roles.privilege_names", "security.aggregation", "security.as_str",
+    "security.fields", "security.rule_type", "security.stable_id",
+    "fleet.action_id", "fleet.succeeded", "fleet.reassign_agent_action", "fleet.wait_for_success",
 }
 # Helpers that send requests through named builders. A test calling the helper exercises them.
 HELPER_CALLS = {
     "fleet.edit_agent_policy": {"fleet.update_agent_policy"},
     "fleet.wait_for_action": {"fleet.agent_action_status"},
-    "fleet.wait_for_agent_policy": {"fleet.get_agent"},
+    "fleet.wait_for_agent_policy": {"fleet.get_agent", "fleet.get_agent_policy"},
+    "fleet.reassign_agent_action": {"fleet.bulk_reassign_agents"},
+    "fleet.wait_for_success": {"fleet.agent_action_status"},
     "fleet.wait_for_upload": {"fleet.list_agent_uploads"},
 }
 # Modules without endpoints. A directory module such as `fleet/` is one namespace.

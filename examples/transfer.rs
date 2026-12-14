@@ -34,9 +34,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .security()
         .import_rules(tokio::fs::read(&path).await?)
         .overwrite(false)
-        .send()
-        .await?
-        .json()
+        .send_json()
         .await?;
     println!(
         "imported {} rules, success={}",

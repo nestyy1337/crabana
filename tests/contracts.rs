@@ -7,8 +7,8 @@ use crabana::{
     cases::{CasePatch, CaseStatus},
     exceptions::{ExceptionItem, NamespaceType},
     fleet::{ActionStatus, AgentPolicy, PackagePolicy},
-    roles::{KibanaPrivilege, RoleDefinition},
-    security::{QueryRule, RuleSelector},
+    roles::{ElasticsearchPrivileges, KibanaPrivilege, RoleDefinition},
+    security::{QueryRule, RuleSelector, Threat},
     spaces::Space,
 };
 use serde_json::{Value, json};
@@ -40,6 +40,29 @@ async fn retained_requests_match_typed_builders() {
                     )
                     .into_request(),
                 "POST",
+                "/s/soc/api/detection_engine/rules",
+            ),
+            "security.update_rule" => (
+                client
+                    .security()
+                    .update_rule(
+                        &QueryRule::new(
+                            "Failed logins",
+                            "Repeated authentication failures",
+                            "event.outcome: failure",
+                        )
+                        .rule_id("fixture-threshold-rule")
+                        .threshold(["source.ip"], 10)
+                        .unwrap()
+                        .threat([Threat::mitre("TA0006", "Credential Access")
+                            .technique("T1110", "Brute Force")])
+                        .references(["https://example.org/runbook"])
+                        .max_signals(100.try_into().unwrap())
+                        .note("Verify the source.")
+                        .exceptions_list(vec![]),
+                    )
+                    .into_request(),
+                "PUT",
                 "/s/soc/api/detection_engine/rules",
             ),
             "security.patch_rule" => (
@@ -110,7 +133,7 @@ async fn retained_requests_match_typed_builders() {
             "spaces.update" => {
                 let mut space = Space::new("soc", "SOC");
                 space.description = Some("Security operations".into());
-                space.extra.insert("color".into(), json!("#aabbcc"));
+                space.color = Some("#aabbcc".into());
                 (
                     client.spaces().update("soc", &space).into_request(),
                     "PUT",
@@ -123,7 +146,7 @@ async fn retained_requests_match_typed_builders() {
                     .put(
                         "fixture-role",
                         &RoleDefinition::new(
-                            json!({"cluster": [], "indices": [], "run_as": []}),
+                            ElasticsearchPrivileges::default(),
                             vec![KibanaPrivilege::new(
                                 vec!["soc".into()],
                                 vec!["read".into()],
@@ -203,7 +226,7 @@ async fn retained_responses_decode_through_named_builders() {
                     .unwrap();
                 assert_eq!(cases.len(), 1);
                 assert_eq!(cases[0].version, "WzEsMV0=");
-                assert_eq!(cases[0].status, "closed");
+                assert_eq!(cases[0].status, crabana::cases::CaseStatus::Closed);
                 assert_eq!(cases[0].extra["closed_by"]["email"], Value::Null);
             }
             "exceptions.update_item" => {
@@ -242,23 +265,16 @@ async fn retained_responses_decode_through_named_builders() {
                 assert!(policy.edit().is_ok());
             }
             "fleet.get_package_policy" => {
-                let policy = client
-                    .fleet()
-                    .get_package_policy("fixture-package-policy")
-                    .send()
-                    .await
-                    .unwrap()
-                    .json()
-                    .await
-                    .unwrap()
-                    .item;
-                assert_eq!(policy.version.as_deref(), Some("WzIsMV0="));
-                assert_eq!(policy.package.name, "system");
+                let request = client.fleet().get_package_policy("fixture-package-policy");
                 if name == "package-policy-full" {
-                    assert!(policy.inputs.is_array());
+                    let policy = request.send_json().await.unwrap().item;
+                    assert_eq!(policy.version.as_deref(), Some("WzIsMV0="));
+                    assert_eq!(policy.package.name, "system");
                     assert_eq!(policy.inputs[0]["compiled_input"]["type"], "logfile");
                 } else {
-                    assert!(policy.inputs.is_object());
+                    let policy = request.simplified().send_json().await.unwrap().item;
+                    assert_eq!(policy.version.as_deref(), Some("WzIsMV0="));
+                    assert_eq!(policy.package.name, "system");
                     assert_eq!(policy.inputs["logfile"]["enabled"], true);
                 }
             }

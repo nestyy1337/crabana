@@ -11,8 +11,8 @@ pub struct Agent {
     pub id: String,
     #[serde(default)]
     pub policy_id: Option<String>,
-    /// The revision of `policy_id` the agent last acknowledged. Absent until it
-    /// reports one.
+    /// Last reported revision. During reassignment this can refer to the
+    /// previous policy. Use [`Fleet::wait_for_agent_policy`] to check convergence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub policy_revision: Option<u64>,
     #[serde(default)]
@@ -27,6 +27,72 @@ pub struct Agent {
     pub tags: Option<Vec<String>>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+impl Agent {
+    /// The host name the agent reports, `local_metadata.host.hostname`.
+    pub fn host_name(&self) -> Option<&str> {
+        self.local_metadata.pointer("/host/hostname")?.as_str()
+    }
+
+    /// The agent's version, `local_metadata.elastic.agent.version`.
+    pub fn agent_version(&self) -> Option<&str> {
+        self.local_metadata
+            .pointer("/elastic/agent/version")?
+            .as_str()
+    }
+
+    /// The agent's tags. Kibana omits `tags` until an agent is first tagged,
+    /// so this is empty rather than `None` then.
+    pub fn tag_list(&self) -> &[String] {
+        self.tags.as_deref().unwrap_or_default()
+    }
+}
+
+/// Counts from [`Fleet::agent_status`]. Older versions omit some categories.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[non_exhaustive]
+pub struct AgentStatusCounts {
+    pub all: u64,
+    pub active: u64,
+    pub online: u64,
+    pub offline: u64,
+    pub updating: u64,
+    pub error: u64,
+    pub inactive: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unenrolled: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub orphaned: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uninstalled: Option<u64>,
+    /// Includes deprecated counters such as `events` and `total`.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// The response to [`Fleet::agent_status`].
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(from = "StatusBody")]
+#[non_exhaustive]
+pub struct AgentStatusSummary {
+    pub results: AgentStatusCounts,
+}
+
+// 8.19 publishes flat counts in OpenAPI, but its handler returns the same
+// `results` envelope as 9.x. Decode either without inventing zero counts.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StatusBody {
+    Wrapped { results: AgentStatusCounts },
+    Flat(AgentStatusCounts),
+}
+
+impl From<StatusBody> for AgentStatusSummary {
+    fn from(body: StatusBody) -> Self {
+        let (StatusBody::Wrapped { results } | StatusBody::Flat(results)) = body;
+        Self { results }
+    }
 }
 
 /// An explicit ID set or a Fleet KQL query. A query can select many agents.
@@ -49,6 +115,16 @@ pub enum BulkActionResult {
     },
     /// The number of selected agents. Eligibility is not checked for every agent.
     DryRun { count: u64 },
+}
+
+impl BulkActionResult {
+    /// An action to track, or `None` if the request was a dry run.
+    pub fn action_id(&self) -> Option<&str> {
+        match self {
+            Self::Action { action_id } => Some(action_id),
+            Self::DryRun { .. } => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -74,6 +150,14 @@ impl<'a> Fleet<'a> {
     }
 
     /// Agent counts by status.
+    ///
+    /// ```no_run
+    /// # async fn counts(client: &crabana::Kibana) -> crabana::Result<()> {
+    /// let counts = client.fleet().agent_status().policy_id("linux").send_json().await?.results;
+    /// println!("{} of {} online", counts.online, counts.all);
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn agent_status(&self) -> AgentStatus<'a> {
         AgentStatus(
             self.0
@@ -81,6 +165,8 @@ impl<'a> Fleet<'a> {
         )
     }
 
+    /// The single-agent endpoint returns an empty object, not an action ID.
+    /// Use [`Self::reassign_agent_action`] to track progress.
     pub fn reassign_agent(&self, id: &str, policy_id: &str) -> ReassignAgent<'a> {
         ReassignAgent(
             self.0
@@ -92,6 +178,15 @@ impl<'a> Fleet<'a> {
                 .nonempty("policy_id", policy_id)
                 .field("policy_id", policy_id),
         )
+    }
+
+    /// Submits one ID to the bulk endpoint so Fleet returns a trackable
+    /// action. Fleet rejects agents already assigned to the destination.
+    /// See [`Self::wait_for_success`] for an example.
+    pub fn reassign_agent_action(&self, id: &str, policy_id: &str) -> BulkReassignAgents<'a> {
+        let selection = AgentSelection::Ids(vec![id.to_owned()]);
+        let request = self.bulk_reassign_agents(selection, policy_id);
+        BulkReassignAgents(request.0.nonempty("agent_id", id))
     }
 
     pub fn unenroll_agent(&self, id: &str) -> UnenrollAgent<'a> {
@@ -289,7 +384,7 @@ endpoint! {
 
 endpoint! {
     /// `GET /api/fleet/agent_status`
-    AgentStatus => Value
+    AgentStatus => AgentStatusSummary
 }
 
 impl AgentStatus<'_> {

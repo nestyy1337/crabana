@@ -28,6 +28,65 @@
       "rule_id": "fixture-rule"
     }
   },
+  "threshold-update": {
+    "wrapper": "security.update_rule",
+    "versions": [
+      "8.19.23",
+      "9.0.8",
+      "9.1.10",
+      "9.2.8",
+      "9.3.8",
+      "9.4.8",
+      "9.5.5"
+    ],
+    "request": {
+      "type": "threshold",
+      "name": "Failed logins",
+      "description": "Repeated authentication failures",
+      "query": "event.outcome: failure",
+      "language": "kuery",
+      "index": [
+        "logs-*"
+      ],
+      "severity": "medium",
+      "risk_score": 47,
+      "enabled": false,
+      "interval": "5m",
+      "from": "now-6m",
+      "tags": [],
+      "rule_id": "fixture-threshold-rule",
+      "threshold": {
+        "field": [
+          "source.ip"
+        ],
+        "value": 10
+      },
+      "threat": [
+        {
+          "framework": "MITRE ATT&CK",
+          "tactic": {
+            "id": "TA0006",
+            "name": "Credential Access",
+            "reference": "https://attack.mitre.org/tactics/TA0006/"
+          },
+          "technique": [
+            {
+              "id": "T1110",
+              "name": "Brute Force",
+              "reference": "https://attack.mitre.org/techniques/T1110/",
+              "subtechnique": []
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://example.org/runbook"
+      ],
+      "note": "Verify the source.",
+      "max_signals": 100,
+      "exceptions_list": []
+    }
+  },
   "query-response": {
     "wrapper": "security.get_rule",
     "versions": [

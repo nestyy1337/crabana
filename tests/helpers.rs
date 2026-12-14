@@ -5,7 +5,7 @@ use std::time::Duration;
 use common::Mock;
 use crabana::{
     Error,
-    fleet::{ActionStatus, UploadStatus},
+    fleet::{ActionStatus, ActionWaitError, BulkActionResult, UploadStatus},
     pagination::Page,
     poll::{PollOptions, WaitOutcome},
 };
@@ -164,6 +164,96 @@ fn action(id: &str, status: &str) -> Value {
            "nbAgentsAck": 1, "nbAgentsFailed": 1, "nbAgentsActioned": 2})
 }
 
+#[tokio::test]
+async fn tracked_reassignment_requires_complete_without_partial_failures() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    let fleet = client.fleet();
+    mock.json(json!({"actionId": "move"}));
+    let task = fleet
+        .reassign_agent_action("a", "web")
+        .send_json()
+        .await
+        .unwrap();
+    assert_eq!(task.action_id(), Some("move"));
+    mock.take()
+        .route("POST", "/s/soc/api/fleet/agents/bulk_reassign", &[])
+        .body(json!({"agents": ["a"], "policy_id": "web"}));
+
+    let mut status = action("move", "COMPLETE");
+    status["type"] = json!("POLICY_REASSIGN");
+    status["latestErrors"] = json!([{"message": "sensitive details"}]);
+    mock.json(json!({"items": [status]}));
+    let error = fleet.wait_for_success(&task, fast()).await.unwrap_err();
+    assert!(error.to_string().contains("1 failed"));
+    assert!(!format!("{error:?}").contains("sensitive details"));
+    let ActionWaitError::Unsuccessful(failed) = error else {
+        panic!("partial failures must not count as success");
+    };
+    assert!(!failed.succeeded());
+    assert_eq!(failed.latest_errors[0]["message"], "sensitive details");
+
+    mock.json(json!({"items": [action("move", "unknown\nsensitive")]}));
+    let error = fleet.wait_for_success(&task, fast()).await.unwrap_err();
+    assert!(error.to_string().contains("UNKNOWN"));
+    assert!(!format!("{error:?}").contains("sensitive"));
+
+    let mut complete = action("move", "COMPLETE");
+    complete["type"] = json!("POLICY_REASSIGN");
+    complete["nbAgentsFailed"] = json!(0);
+    complete["nbAgentsAck"] = json!(2);
+    mock.json(json!({"items": [complete]}));
+    assert!(
+        fleet
+            .wait_for_success(&task, fast())
+            .await
+            .unwrap()
+            .succeeded()
+    );
+}
+
+#[tokio::test]
+async fn action_wait_distinguishes_dry_run_timeout_eviction_and_request_errors() {
+    let mock = Mock::start().await;
+    let client = mock.client();
+    let fleet = client.fleet();
+    let preview = BulkActionResult::DryRun { count: 2 };
+    assert_eq!(preview.action_id(), None);
+    assert!(matches!(
+        fleet.wait_for_success(&preview, fast()).await,
+        Err(ActionWaitError::DryRun { count: 2 })
+    ));
+
+    let task = BulkActionResult::Action {
+        action_id: "act".into(),
+    };
+    assert!(matches!(
+        fleet
+            .wait_for_success(&task, PollOptions::new(Duration::ZERO))
+            .await,
+        Err(ActionWaitError::TimedOut { last: None })
+    ));
+    assert!(matches!(
+        fleet.reassign_agent_action("", "web").send_json().await,
+        Err(Error::InvalidRequest(_))
+    ));
+    assert_eq!(mock.request_count(), 0);
+
+    mock.json(json!({"items": [action("act", "IN_PROGRESS")]}));
+    for _ in 0..3 {
+        mock.json(json!({"items": []}));
+    }
+    assert!(matches!(
+        fleet.wait_for_success(&task, fast()).await,
+        Err(ActionWaitError::Vanished(last)) if last.status == ActionStatus::InProgress
+    ));
+    mock.reply(403, "{}");
+    assert!(matches!(
+        fleet.wait_for_success(&task, fast()).await,
+        Err(ActionWaitError::Request(e)) if e.is_forbidden()
+    ));
+}
+
 /// A full page of 100 unrelated actions.
 fn busy_page() -> Value {
     let items: Vec<Value> = (0..100)
@@ -278,6 +368,54 @@ async fn unknown_action_and_upload_states_end_the_wait_for_inspection() {
         assert!(!matches!(parsed, UploadStatus::Unknown(_)), "{status}");
         assert_eq!((parsed.as_str(), parsed.is_finished()), (status, finished));
     }
+}
+
+#[tokio::test]
+async fn a_higher_revision_from_the_old_policy_does_not_confirm_reassignment() {
+    let mock = Mock::start().await;
+    // The target has never had a revision 3. Fleet can show the previous
+    // policy's last check-in alongside the newly assigned policy ID.
+    mock.json(
+        json!({"item": {"id": "a", "policy_id": "web", "policy_revision": 3, "status": "online"}}),
+    );
+    mock.json(json!({"item": {"id": "web", "name": "Web", "namespace": "default", "revision": 1}}));
+    mock.json(
+        json!({"item": {"id": "a", "policy_id": "web", "policy_revision": 1, "status": "online"}}),
+    );
+
+    let agent = mock
+        .client()
+        .fleet()
+        .wait_for_agent_policy("a", "web", 1, fast())
+        .await
+        .unwrap()
+        .finished()
+        .unwrap();
+    assert_eq!(agent.policy_revision, Some(1));
+
+    mock.take().route("GET", "/api/fleet/agents/a", &[]);
+    mock.take()
+        .route("GET", "/api/fleet/agent_policies/web", &[]);
+    mock.take().route("GET", "/api/fleet/agents/a", &[]);
+}
+
+#[tokio::test]
+async fn a_newer_revision_is_valid_when_the_target_policy_advanced() {
+    let mock = Mock::start().await;
+    mock.json(
+        json!({"item": {"id": "a", "policy_id": "web", "policy_revision": 4, "status": "online"}}),
+    );
+    mock.json(json!({"item": {"id": "web", "name": "Web", "namespace": "default", "revision": 4}}));
+
+    let agent = mock
+        .client()
+        .fleet()
+        .wait_for_agent_policy("a", "web", 2, fast())
+        .await
+        .unwrap()
+        .finished()
+        .unwrap();
+    assert_eq!(agent.policy_revision, Some(4));
 }
 
 #[tokio::test]
@@ -467,7 +605,7 @@ async fn every_page_shape_streams_its_items() {
 
     let policy = |id: &str| {
         json!({"id": id, "name": id, "namespace": "default", "revision": 1,
-               "package": {"name": "system", "version": "1.0.0"}})
+               "package": {"name": "system", "version": "1.0.0"}, "inputs": []})
     };
     mock.json(json!({"items": [policy("p1")], "page": 1, "perPage": 1, "total": 2}));
     mock.json(json!({"items": [policy("p2")], "page": 2, "perPage": 1, "total": 2}));

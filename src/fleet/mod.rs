@@ -8,7 +8,8 @@
 //! Package policies have two formats. [`NewPackagePolicy`] builds Fleet's
 //! simplified format, keyed by input and stream name. A retrieved
 //! [`PackagePolicy`] holds the full format; change it through
-//! [`PackagePolicy::edit`] to keep its existing configuration.
+//! [`PackagePolicy::edit`] to keep its existing configuration. For read-only
+//! access by input name, request [`GetPackagePolicy::simplified`].
 //! Agent-policy edits use [`AgentPolicy::edit`] and [`Fleet::edit_agent_policy`]
 //! to retain the inactivity timeout. Optional settings are changed only when
 //! requested; [`AgentPolicyEdit::clear_data_output_id`] restores the default
@@ -35,6 +36,12 @@ macro_rules! page_setters {
             }
 
             /// A KQL filter over the collection's fields.
+            ///
+            /// Use `name:"linux"` for agent policies,
+            /// `fleet-package-policies.name:"linux-system"` for package policies
+            /// and `local_metadata.host.hostname:"web-01"` for agents.
+            /// On Kibana 9.5.5 an unquoted or wildcard agent-policy name can
+            /// silently match nothing without the `ingest-agent-policies.` prefix.
             pub fn kuery(self, kuery: &str) -> Self {
                 Self(self.0.param("kuery", kuery))
             }
@@ -70,23 +77,26 @@ pub use actions::{
 };
 pub use agent_policies::{
     AgentPolicy, AgentPolicyEdit, CopyAgentPolicy, CreateAgentPolicy, DeleteAgentPolicy,
-    DownloadAgentPolicy, FindAgentPolicies, GetAgentPolicy, NewAgentPolicy, UpdateAgentPolicy,
+    DownloadAgentPolicy, FindAgentPolicies, GetAgentPolicy, NewAgentPolicy, PackagePolicyRef,
+    UpdateAgentPolicy,
 };
 pub use agents::{
-    Agent, AgentSelection, AgentStatus, BulkActionResult, BulkReassignAgents,
-    BulkRequestAgentDiagnostics, BulkUnenrollAgents, BulkUpdateAgentTags, BulkUpgradeAgents,
-    DiagnosticMetric, FindAgents, GetAgent, ReassignAgent, RequestAgentDiagnostics, UnenrollAgent,
-    UpgradeAgent,
+    Agent, AgentSelection, AgentStatus, AgentStatusCounts, AgentStatusSummary, BulkActionResult,
+    BulkReassignAgents, BulkRequestAgentDiagnostics, BulkUnenrollAgents, BulkUpdateAgentTags,
+    BulkUpgradeAgents, DiagnosticMetric, FindAgents, GetAgent, ReassignAgent,
+    RequestAgentDiagnostics, UnenrollAgent, UpgradeAgent,
 };
 pub use enrollment::{
     CreateEnrollmentKey, EnrollmentKey, FindEnrollmentKeys, GetEnrollmentKey, RevokeEnrollmentKey,
 };
 pub use package_policies::{
     CreatePackagePolicy, DeletePackagePolicy, FindPackagePolicies, GetPackagePolicy,
-    NewPackagePolicy, PackagePolicy, PackagePolicyEdit, PackagePolicyUpdate, PackageRef,
-    PolicyInput, PolicyStream, UpdatePackagePolicy,
+    GetSimplifiedPackagePolicy, NewPackagePolicy, PackagePolicy, PackagePolicyEdit,
+    PackagePolicyUpdate, PackageRef, PolicyInput, PolicyStream, SimplifiedPackagePolicy,
+    UpdatePackagePolicy,
 };
 pub use packages::{GetPackage, InstallPackage, ListPackages, Package, UninstallPackage};
+pub use wait::ActionWaitError;
 
 /// Fleet wraps single resources in `{"item": ...}`.
 #[derive(Clone, Debug, Deserialize, Serialize)]

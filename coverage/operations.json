@@ -13,6 +13,19 @@
     }
   },
   {
+    "wrapper": "cases.alerts",
+    "method": "GET",
+    "path": "/api/cases/{caseId}/alerts",
+    "operation_id": "getCaseAlertsDefaultSpace",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Typed alert ID, index and attachment time.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:security_cases_comments_and_version_conflicts"
+    }
+  },
+  {
     "wrapper": "cases.create",
     "method": "POST",
     "path": "/api/cases",
@@ -301,7 +314,7 @@
     "operation_id": "get-fleet-agent-status",
     "scope": "Space",
     "contract": "unreviewed",
-    "notes": "JSON status summary."
+    "notes": "Typed agent status counts, including version-specific optional categories."
   },
   {
     "wrapper": "fleet.bulk_reassign_agents",
@@ -373,7 +386,7 @@
     "operation_id": "post-fleet-agent-policies",
     "scope": "Space",
     "contract": "partial",
-    "notes": "Typed name, namespace, description, monitoring, output and inactivity settings plus sys_monitoring; other settings only as caller-supplied JSON."
+    "notes": "Typed ID, name, namespace, description, monitoring, output and inactivity settings plus sys_monitoring; other settings only as caller-supplied JSON."
   },
   {
     "wrapper": "fleet.create_enrollment_key",
@@ -391,7 +404,7 @@
     "operation_id": "post-fleet-package-policies",
     "scope": "Space",
     "contract": "partial",
-    "notes": "Simplified inputs with JSON vars; selected top-level fields only."
+    "notes": "Optional stable ID, simplified inputs with JSON vars and full response for editing."
   },
   {
     "wrapper": "fleet.delete_agent_policy",
@@ -485,7 +498,7 @@
     "operation_id": "get-fleet-agent-policies-agentpolicyid",
     "scope": "Space",
     "contract": "unreviewed",
-    "notes": "Core policy fields plus extensible JSON."
+    "notes": "Core policy fields with typed integration IDs or expanded package policies."
   },
   {
     "wrapper": "fleet.get_enrollment_key",
@@ -512,7 +525,7 @@
     "operation_id": "get-fleet-package-policies-packagepolicyid",
     "scope": "Space",
     "contract": "unreviewed",
-    "notes": "Core fields plus extensible JSON; inputs remain JSON."
+    "notes": "Full input array or simplified inputs keyed by name. Individual input values remain JSON."
   },
   {
     "wrapper": "fleet.install_package",
@@ -620,7 +633,7 @@
     "operation_id": "put-fleet-package-policies-packagepolicyid",
     "scope": "Space",
     "contract": "partial",
-    "notes": "Simplified input format and selected fields only."
+    "notes": "Full edits or simplified replacements with an optional matching ID. Returns full inputs."
   },
   {
     "wrapper": "fleet.upgrade_agent",
@@ -651,7 +664,7 @@
     "operation_id": "get-security-role-name",
     "scope": "Global",
     "contract": "partial",
-    "notes": "Kibana privileges, JSON Elasticsearch privileges, description and metadata; read-only fields kept separately."
+    "notes": "Kibana privileges, typed Elasticsearch cluster, index and run-as privileges, description and metadata; read-only fields kept separately."
   },
   {
     "wrapper": "roles.list",
@@ -660,7 +673,7 @@
     "operation_id": "get-security-role",
     "scope": "Global",
     "contract": "partial",
-    "notes": "Kibana privileges, JSON Elasticsearch privileges, description and metadata; read-only fields kept separately."
+    "notes": "Kibana privileges, typed Elasticsearch cluster, index and run-as privileges, description and metadata; read-only fields kept separately."
   },
   {
     "wrapper": "roles.put",
@@ -691,7 +704,7 @@
     "operation_id": "CreateRule",
     "scope": "Space",
     "contract": "partial",
-    "notes": "Typed KQL/Lucene query rules with exception-list associations; other rule types only as caller-supplied JSON.",
+    "notes": "Typed query, threshold, EQL and new terms rules with exception-list associations. Other rule types and options such as threshold cardinality require caller-supplied JSON.",
     "live_evidence": {
       "outcome": "success",
       "test": "live.rs:detection_rules_crud_export_import_and_space_isolation"
@@ -717,7 +730,7 @@
     "operation_id": "ExportRules",
     "scope": "Space",
     "contract": "partial",
-    "notes": "Optional rule_id selection, exclude_export_details and file_name; raw NDJSON response.",
+    "notes": "Optional rule_id selection, exclude_export_details and file_name; raw NDJSON or a buffered file with typed export summary and missing rules.",
     "live_evidence": {
       "outcome": "success",
       "test": "live.rs:detection_rules_crud_export_import_and_space_isolation"
@@ -795,7 +808,33 @@
     "operation_id": "SearchAlerts",
     "scope": "Space",
     "contract": "partial",
-    "notes": "Every body option; query, aggregations, sort and runtime mappings as caller-supplied JSON. Typed total; hits and aggregations remain JSON."
+    "notes": "Every body option; query, aggregations, sort and runtime mappings as caller-supplied JSON. Typed total with optional caller-defined hit and aggregation types."
+  },
+  {
+    "wrapper": "security.set_alert_status",
+    "method": "POST",
+    "path": "/api/detection_engine/signals/status",
+    "operation_id": "SetAlertsStatus",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "By alert IDs, with typed status and update counts. Updates by query, close reasons and runtime fields are not modeled.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:security_cases_comments_and_version_conflicts"
+    }
+  },
+  {
+    "wrapper": "security.update_rule",
+    "method": "PUT",
+    "path": "/api/detection_engine/rules",
+    "operation_id": "UpdateRule",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Full replacement by id or rule_id. Typed query, threshold, EQL and new terms rules, or caller-supplied JSON.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:detection_rules_crud_export_import_and_space_isolation"
+    }
   },
   {
     "wrapper": "spaces.create",
@@ -804,7 +843,7 @@
     "operation_id": "post-spaces-space",
     "scope": "Global",
     "contract": "partial",
-    "notes": "Typed ID, name, description and disabled features; other fields kept in an extensible map."
+    "notes": "Typed ID, name, description, color, initials and disabled features; other fields kept in an extensible map."
   },
   {
     "wrapper": "spaces.delete",
@@ -822,7 +861,7 @@
     "operation_id": "get-spaces-space-id",
     "scope": "Global",
     "contract": "partial",
-    "notes": "Typed ID, name, description and disabled features; other fields kept in an extensible map."
+    "notes": "Typed ID, name, description, color, initials and disabled features; other fields kept in an extensible map."
   },
   {
     "wrapper": "spaces.list",

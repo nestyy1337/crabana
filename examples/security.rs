@@ -23,9 +23,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .security()
         .find_rules()
         .per_page(50)
-        .send()
-        .await?
-        .json()
+        .send_json()
         .await?;
     println!("{} detection rules, page {}", rules.total, rules.page);
     for rule in rules.data {
@@ -35,13 +33,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
 
-    let policies = client
-        .fleet()
-        .find_agent_policies()
-        .send()
-        .await?
-        .json()
-        .await?;
+    let policies = client.fleet().find_agent_policies().send_json().await?;
     println!("{} agent policies", policies.total);
     for policy in policies.items {
         println!(

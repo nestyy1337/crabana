@@ -174,6 +174,77 @@ async fn errors_keep_status_headers_bounded_body_and_kibana_message() {
         !error.to_string().contains("version conflict"),
         "bodies stay out of Display"
     );
+    assert!(!error.is_not_found() && !error.is_forbidden());
+
+    for (status, check) in [
+        (404, Error::is_not_found as fn(&Error) -> bool),
+        (403, Error::is_forbidden),
+    ] {
+        mock.reply(status, "{}");
+        let error = client.status().send().await.unwrap_err();
+        assert!(check(&error), "{status}");
+        assert!(!error.is_conflict());
+    }
+}
+
+#[tokio::test]
+async fn display_error_messages_appends_a_sanitised_kibana_reason() {
+    let mock = Mock::start().await;
+    let client = Kibana::new(
+        transport(&mock.url)
+            .display_error_messages(true)
+            .build()
+            .unwrap(),
+    );
+    mock.reply(
+        409,
+        json!({"statusCode": 409, "message": "key fo-probe already exists\nforged: line"})
+            .to_string(),
+    );
+    let error = client.status().send().await.unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "Kibana returned HTTP 409 Conflict: key fo-probe already exists forged: line"
+    );
+    assert_eq!(
+        error.message().as_deref(),
+        Some("key fo-probe already exists\nforged: line")
+    );
+    let wrapped = crabana::fleet::ActionWaitError::from(error);
+    assert!(wrapped.to_string().contains("fo-probe"));
+    assert!(!format!("{wrapped:?}").contains("fo-probe"));
+
+    mock.reply(400, json!({"message": "x".repeat(1000)}).to_string());
+    let shown = client.status().send().await.unwrap_err().to_string();
+    assert!(
+        shown.ends_with(&format!(": {}...", "x".repeat(300))),
+        "{shown}"
+    );
+
+    mock.reply(502, "<html>bad gateway</html>");
+    let shown = client.status().send().await.unwrap_err().to_string();
+    assert_eq!(shown, "Kibana returned HTTP 502 Bad Gateway");
+}
+
+#[tokio::test]
+async fn send_json_decodes_endpoint_and_raw_responses_in_one_step() {
+    let mock = Mock::start().await;
+    let client = mock.client();
+    mock.json(json!([{"id": "soc", "name": "SOC", "disabledFeatures": []}]));
+    let spaces = client.spaces().list().send_json().await.unwrap();
+    assert_eq!(spaces[0].id, "soc");
+
+    mock.json(json!({"answer": 42}));
+    let value: Value = client
+        .request(Method::GET, Scope::Global, &["api", "x"])
+        .send_json()
+        .await
+        .unwrap();
+    assert_eq!(value["answer"], 42);
+
+    mock.reply(404, "{}");
+    let error = client.spaces().get("gone").send_json().await.unwrap_err();
+    assert!(error.is_not_found());
 }
 
 #[tokio::test]

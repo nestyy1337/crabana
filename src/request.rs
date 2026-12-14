@@ -114,16 +114,20 @@ impl<'a> Request<'a> {
         self
     }
 
+    pub(crate) fn json_body(&self) -> Option<&Value> {
+        match self.body.as_ref()? {
+            Payload::Json(body) => Some(body),
+            Payload::Body(_) => None,
+        }
+    }
+
     /// Checks the top-level JSON ID against the path argument. Some update
     /// contracts require it; others allow it to be omitted.
     pub(crate) fn check_body_id(mut self, id: &str, required: bool) -> Self {
         if self.error.is_some() {
             return self;
         }
-        let object = match self.body.as_ref() {
-            Some(Payload::Json(body)) => body.as_object(),
-            _ => None,
-        };
+        let object = self.json_body().and_then(Value::as_object);
         let error = match object {
             None => Some("request body must be a JSON object"),
             Some(object) => match object.get("id") {
@@ -156,6 +160,12 @@ impl<'a> Request<'a> {
     /// Construction errors are returned before HTTP. Requests are never retried.
     pub async fn send(self) -> Result<Response> {
         self.send_as().await
+    }
+
+    /// Sends the request and decodes the successful body as `T`, the one-step
+    /// form of `send().await?.json_as::<T>().await`.
+    pub async fn send_json<T: serde::de::DeserializeOwned>(self) -> Result<T> {
+        self.send().await?.json_as().await
     }
 
     /// Sets a query parameter, replacing an earlier value with the same key.
@@ -308,9 +318,29 @@ fn path(space: Option<&str>, segments: &[&str]) -> Result<String> {
 }
 
 /// Declares an endpoint builder around a [`Request`] with the common per-request
-/// options and a `send` method returning `Response<$output>`.
+/// options and a `send` method returning `Response<$output>`. Builders with a
+/// JSON output also get `send_json`; [`Empty`](crate::http::Empty) and
+/// [`Raw`](crate::http::Raw) outputs are matched by name to leave it out.
 macro_rules! endpoint {
+    ($(#[$doc:meta])* $name:ident => Empty) => {
+        $crate::request::endpoint!(@builder $(#[$doc])* $name => $crate::http::Empty);
+    };
+    ($(#[$doc:meta])* $name:ident => Raw) => {
+        $crate::request::endpoint!(@builder $(#[$doc])* $name => $crate::http::Raw);
+    };
     ($(#[$doc:meta])* $name:ident => $output:ty) => {
+        $crate::request::endpoint!(@builder $(#[$doc])* $name => $output);
+
+        impl $name<'_> {
+            /// Sends the request and decodes the successful body, the one-step
+            /// form of `send().await?.json().await`. Use [`send`](Self::send)
+            /// to read headers or stream the body.
+            pub async fn send_json(self) -> $crate::Result<$output> {
+                self.send().await?.json().await
+            }
+        }
+    };
+    (@builder $(#[$doc:meta])* $name:ident => $output:ty) => {
         $(#[$doc])*
         #[derive(Clone, Debug)]
         #[must_use = "requests do nothing until sent"]

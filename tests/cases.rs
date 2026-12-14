@@ -3,7 +3,7 @@ mod common;
 use common::Mock;
 use crabana::{
     SortOrder,
-    cases::{CaseComment, CasePatch, CaseStatus, NewCase, SECURITY_OWNER},
+    cases::{AlertAttachment, CaseComment, CasePatch, CaseStatus, NewCase, SECURITY_OWNER},
     security::Severity,
 };
 use serde_json::{Value, json};
@@ -179,7 +179,7 @@ async fn create_get_update_and_delete_cases() {
         .json()
         .await
         .unwrap();
-    assert_eq!(updated[0].status, "closed");
+    assert_eq!(updated[0].status, CaseStatus::Closed);
     mock.take().route("PATCH", "/s/soc/api/cases", &[]).body(json!({"cases": [
         {"id": "a", "version": "v1", "status": "closed", "title": "Closed", "description": "Resolved",
          "severity": "medium", "tags": ["done"]},
@@ -232,4 +232,56 @@ async fn comments_are_added_and_paged() {
         "/s/soc/api/cases/a/comments/_find",
         &[("page", "2"), ("perPage", "1"), ("sortOrder", "desc")],
     );
+}
+
+#[tokio::test]
+async fn alert_attachments_and_attached_alerts() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    let mut attached = case("a", "in-progress");
+    attached["totalAlerts"] = json!(2);
+    attached["severity"] = json!("high");
+    mock.json(attached);
+    let alerts = [
+        ("a1", ".alerts-security.alerts-soc"),
+        ("a2", ".alerts-security.alerts-soc"),
+    ];
+    let updated = client
+        .cases()
+        .add_comment(
+            "a",
+            &AlertAttachment::new(SECURITY_OWNER, alerts).rule("rule-uuid", "SSH brute force"),
+        )
+        .send_json()
+        .await
+        .unwrap();
+    assert_eq!(updated.total_alerts, 2);
+    assert_eq!(updated.status, CaseStatus::InProgress);
+    assert_eq!(updated.severity, Severity::High);
+    mock.take()
+        .route("POST", "/s/soc/api/cases/a/comments", &[])
+        .body(json!({
+            "type": "alert", "owner": "securitySolution",
+            "alertId": ["a1", "a2"],
+            "index": [".alerts-security.alerts-soc", ".alerts-security.alerts-soc"],
+            "rule": {"id": "rule-uuid", "name": "SSH brute force"}
+        }));
+
+    let unknown_rule =
+        serde_json::to_value(AlertAttachment::new(SECURITY_OWNER, [("a3", "i")])).unwrap();
+    assert_eq!(unknown_rule["rule"], json!({"id": null, "name": null}));
+
+    mock.json(
+        json!([{"id": "a1", "index": ".internal.alerts-security.alerts-soc-000001",
+                      "attached_at": "2026-12-09T21:32:47.986Z"}]),
+    );
+    let listed = client.cases().alerts("a").send_json().await.unwrap();
+    assert_eq!(listed[0].id, "a1");
+    assert_eq!(
+        listed[0].attached_at.as_deref(),
+        Some("2026-12-09T21:32:47.986Z")
+    );
+    mock.take()
+        .route("GET", "/s/soc/api/cases/a/alerts", &[])
+        .no_body();
 }
