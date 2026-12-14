@@ -1146,6 +1146,7 @@ fn untagged_agents_have_an_empty_tag_list() {
         "id": "a", "local_metadata": {"elastic": {"agent": {"version": "9.5.5"}}}
     }))
     .unwrap();
-    assert!(agent.tag_list().is_empty());
+
+    assert_eq!(agent.tag_list(), &[] as &[String]);
     assert_eq!(agent.agent_version(), Some("9.5.5"));
 }

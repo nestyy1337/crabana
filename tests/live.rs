@@ -323,7 +323,7 @@ async fn exception_lists_items_roundtrip_conflicts_and_spaces() {
             .await?
             .json()
             .await?;
-        assert!(detached.exceptions_list.is_empty());
+        assert_eq!(detached.exceptions_list, []);
         client
             .security()
             .delete_rule(RuleSelector::Id(&rule.id))
