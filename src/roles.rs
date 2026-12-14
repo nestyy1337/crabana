@@ -246,10 +246,8 @@ impl Feature {
     /// forms and sub-feature IDs. This does not check the license or the
     /// user's effective permissions.
     pub fn privilege_names(&self) -> impl Iterator<Item = Cow<'_, str>> {
-        let base = self.privileges.iter().flat_map(Map::keys);
-        let minimal = base
-            .clone()
-            .map(|name| Cow::Owned(format!("minimal_{name}")));
+        let base = || self.privileges.iter().flat_map(Map::keys);
+        let minimal = base().map(|name| Cow::Owned(format!("minimal_{name}")));
 
         let sub_features = self
             .extra
@@ -261,7 +259,8 @@ impl Feature {
             .flat_map(|group| group["privileges"].as_array().into_iter().flatten())
             .filter_map(|privilege| privilege["id"].as_str());
 
-        base.map(|name| Cow::Borrowed(name.as_str()))
+        base()
+            .map(|name| Cow::Borrowed(name.as_str()))
             .chain(minimal)
             .chain(sub_features.map(Cow::Borrowed))
     }
