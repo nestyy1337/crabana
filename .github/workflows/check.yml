@@ -70,7 +70,7 @@ jobs:
         with:
           toolchain: stable
       - name: cargo install cargo-hack
-        uses: taiki-e/install-action@065d6a08a14e61e89fb0a4c10eecdbdef39c7d8e # tag=v2.85.4
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # tag=v2.90.16
         with:
           tool: cargo-hack
       # No target specifier, see https://github.com/jonhoo/rust-ci-conf/pull/4
@@ -107,13 +107,13 @@ jobs:
     name: cargo-deny
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # tag=v7.0.1
-      - uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # tag=v2.1.1
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # tag=v2.1.5
   contracts:
     runs-on: ubuntu-latest
     name: api coverage / contracts
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # tag=v7.0.1
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # tag=v10.2.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # tag=v10.4.2
       - run: uv run --with PyYAML==6.0.3 --with openapi-schema-validator==0.9.0 --with jsonschema==4.26.0 python -m unittest discover -s tools -p 'test_*.py'
       - run: uv run tools/api_coverage.py --fetch --check
       - run: uv run tools/schema_contracts.py --fetch --check --report "$GITHUB_STEP_SUMMARY"
