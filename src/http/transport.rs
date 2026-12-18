@@ -116,6 +116,7 @@ pub struct TransportBuilder {
     certificates: Vec<Certificate>,
     proxy: Proxy,
     response_limit: usize,
+    display_error_messages: bool,
 }
 
 impl TransportBuilder {
@@ -130,6 +131,7 @@ impl TransportBuilder {
             certificates: Vec::new(),
             proxy: Proxy::System,
             response_limit: RESPONSE_LIMIT,
+            display_error_messages: false,
         }
     }
 
@@ -192,6 +194,19 @@ impl TransportBuilder {
         self
     }
 
+    /// Adds Kibana's error `message` to the `Display` of [`Error::Api`], as in
+    /// `Kibana returned HTTP 409 Conflict: An enrollment key named ... already exists`.
+    ///
+    /// Off by default, because messages can quote request values such as names,
+    /// queries and identifiers, and `Display` text tends to end up in logs.
+    /// Turn it on for command-line tools and other places where the reason is
+    /// the point of the error. The message is cut to 300 characters and control
+    /// characters become spaces. [`Error::message`] reads it either way.
+    pub fn display_error_messages(mut self, enabled: bool) -> Self {
+        self.display_error_messages = enabled;
+        self
+    }
+
     /// Builds the connection pool and validates its settings. Invalid base URLs,
     /// credentials, certificates or proxy settings return [`Error::Configuration`].
     pub fn build(self) -> Result<Transport> {
@@ -249,6 +264,7 @@ impl TransportBuilder {
                 url,
                 headers,
                 response_limit: self.response_limit,
+                display_error_messages: self.display_error_messages,
             }),
         })
     }
@@ -270,6 +286,7 @@ impl fmt::Debug for TransportBuilder {
             .field("certificates", &self.certificates.len())
             .field("proxy", &proxy)
             .field("response_limit", &self.response_limit)
+            .field("display_error_messages", &self.display_error_messages)
             .finish()
     }
 }
@@ -279,6 +296,7 @@ struct Inner {
     url: Url,
     headers: HeaderMap,
     response_limit: usize,
+    display_error_messages: bool,
 }
 
 /// Sends requests to one Kibana address. Clones share the connection pool.
@@ -405,12 +423,19 @@ impl Transport {
         if !status.is_success() {
             let headers = Box::new(std::mem::take(response.headers_mut()));
             let body = read_bounded(response, ERROR_LIMIT).await;
+            let text = String::from_utf8_lossy(&body.bytes).into_owned();
+            let reason = self
+                .inner
+                .display_error_messages
+                .then(|| crate::error::reason(&text))
+                .flatten();
             return Err(Error::Api {
                 status,
                 headers,
-                body: String::from_utf8_lossy(&body.bytes).into_owned(),
+                body: text,
                 truncated: body.truncated,
                 body_error: body.error,
+                reason,
             });
         }
         Ok(Response::new(response, self.inner.response_limit))

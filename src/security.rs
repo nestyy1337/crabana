@@ -1,6 +1,6 @@
 //! Security detection rules. These are distinct from generic Kibana alerting rules.
 //!
-//! [`QueryRule`] creates KQL or Lucene rules; other rule types can use JSON with
+//! [`QueryRule`] creates query, threshold, EQL and new terms rules. Other types can use JSON with
 //! [`Security::create_rule`]. Use [`RuleSelector`] to distinguish a saved-object
 //! ID from the stable rule ID. Imports can succeed for rules while failing for
 //! their dependencies; inspect [`RuleImportResult`] before treating the import
@@ -8,7 +8,8 @@
 //!
 //! [`Security::search_alerts`] queries the space's detection alerts. With
 //! [`exceptions::query`](crate::exceptions::query) it shows which alerts an
-//! exception would have suppressed:
+//! exception would have suppressed. This only works for fields copied to alerts.
+//! Threshold alerts, for example, keep only the grouping fields from the event.
 //!
 //! ```no_run
 //! use crabana::{Kibana, exceptions::{self, Entry, Operator}};
@@ -31,28 +32,34 @@
 //!     ]}}))
 //!     .size(0)
 //!     .track_total_hits(true)
-//!     .send()
-//!     .await?
-//!     .json()
+//!     .send_json()
 //!     .await?;
 //! println!("{} open alerts would be suppressed", matched.total());
 //! # Ok(())
 //! # }
 //! ```
-use std::time::Duration;
+mod export;
+mod rules;
 
-use serde::{Deserialize, Serialize};
+pub use export::{ExportSummary, MissingRule, RuleExport};
+
+pub use rules::{
+    QueryLanguage, QueryRule, RuleFields, RuleKind, Threat, ThreatReference, ThreatTechnique,
+    Threshold,
+};
+
+use std::{fmt, time::Duration};
+
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 
 use crate::{
-    Error, ImportFailure, Kibana, Result, Scope, SortOrder,
-    exceptions::ListReference,
-    http::{Method, Raw},
-    pagination::paginated,
-    request::endpoint,
+    Error, ImportFailure, Kibana, Result, Scope, SortOrder, exceptions::ListReference,
+    http::Method, pagination::paginated, request::endpoint,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// Rule and case severity, ordered from `Low` to `Critical`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
     Low,
@@ -62,13 +69,20 @@ pub enum Severity {
 }
 
 impl Severity {
-    pub(crate) fn as_str(self) -> &'static str {
+    /// The name Kibana uses, such as `critical`.
+    pub fn as_str(self) -> &'static str {
         match self {
             Self::Low => "low",
             Self::Medium => "medium",
             Self::High => "high",
             Self::Critical => "critical",
         }
+    }
+}
+
+impl fmt::Display for Severity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.pad(self.as_str())
     }
 }
 
@@ -148,11 +162,13 @@ impl RuleSchedule {
         Duration::from_secs(self.interval.saturating_add(self.additional_lookback))
     }
 
-    fn interval_value(self) -> String {
+    /// Kibana's `interval`, for example `5m`.
+    pub fn interval_value(self) -> String {
         date_math(self.interval)
     }
 
-    fn lookback_value(self) -> String {
+    /// Kibana's `from`, for example `now-6m`.
+    pub fn lookback_value(self) -> String {
         format!("now-{}", date_math(self.lookback().as_secs()))
     }
 }
@@ -187,8 +203,10 @@ pub struct DetectionRule {
     pub name: String,
     pub description: String,
     pub enabled: bool,
-    pub severity: String,
-    pub risk_score: f64,
+    pub severity: Severity,
+    /// An integer from 0 to 100, decoded as an integer so a rule read back
+    /// serializes the same way it was written.
+    pub risk_score: u8,
     #[serde(rename = "type")]
     pub rule_type: String,
     #[serde(default)]
@@ -228,136 +246,6 @@ pub struct RuleExecution {
     pub message: String,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum QueryLanguage {
-    Kuery,
-    Lucene,
-}
-
-/// A KQL or Lucene query rule. Rules start disabled unless explicitly enabled.
-///
-/// Other rule types can be created by passing their JSON definition to
-/// [`Security::create_rule`].
-#[derive(Clone, Debug, Serialize)]
-pub struct QueryRule {
-    #[serde(rename = "type")]
-    rule_type: &'static str,
-    name: String,
-    description: String,
-    query: String,
-    language: QueryLanguage,
-    index: Vec<String>,
-    severity: Severity,
-    risk_score: RiskScore,
-    enabled: bool,
-    interval: String,
-    from: String,
-    tags: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    rule_id: Option<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    exceptions_list: Vec<ListReference>,
-}
-
-impl QueryRule {
-    /// A disabled KQL rule over `logs-*` with medium severity, on the default
-    /// [`RuleSchedule`]: every 5 minutes, searching the last 6.
-    ///
-    /// ```
-    /// use crabana::security::{QueryRule, RuleSchedule};
-    /// use serde_json::to_value;
-    /// use std::time::Duration;
-    ///
-    /// let rule = QueryRule::new("Failed logins", "Repeated failures", "event.outcome: failure")
-    ///     .schedule(RuleSchedule::every(Duration::from_secs(600))?);
-    /// let body = to_value(rule)?;
-    /// assert_eq!(body["enabled"], false);
-    /// assert_eq!(body["interval"], "10m");
-    /// assert_eq!(body["from"], "now-11m");
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
-    pub fn new(
-        name: impl Into<String>,
-        description: impl Into<String>,
-        query: impl Into<String>,
-    ) -> Self {
-        Self {
-            rule_type: "query",
-            name: name.into(),
-            description: description.into(),
-            query: query.into(),
-            language: QueryLanguage::Kuery,
-            index: vec!["logs-*".into()],
-            severity: Severity::Medium,
-            risk_score: RiskScore(47),
-            enabled: false,
-            interval: RuleSchedule::default().interval_value(),
-            from: RuleSchedule::default().lookback_value(),
-            tags: Vec::new(),
-            rule_id: None,
-            exceptions_list: Vec::new(),
-        }
-    }
-
-    pub fn language(mut self, language: QueryLanguage) -> Self {
-        self.language = language;
-        self
-    }
-
-    pub fn index<I: IntoIterator<Item = S>, S: Into<String>>(mut self, patterns: I) -> Self {
-        self.index = patterns.into_iter().map(Into::into).collect();
-        self
-    }
-
-    pub fn severity(mut self, severity: Severity) -> Self {
-        self.severity = severity;
-        self
-    }
-
-    pub fn risk_score(mut self, score: RiskScore) -> Self {
-        self.risk_score = score;
-        self
-    }
-
-    pub fn enabled(mut self, enabled: bool) -> Self {
-        self.enabled = enabled;
-        self
-    }
-
-    /// Sets how often the rule runs and how far back each run searches.
-    pub fn schedule(mut self, schedule: RuleSchedule) -> Self {
-        self.interval = schedule.interval_value();
-        self.from = schedule.lookback_value();
-        self
-    }
-
-    /// Sets Kibana's `interval`, such as `15m`, and `from`, such as `now-20m`
-    /// or other date math, directly. Keep `from` at least one interval back,
-    /// or runs leave gaps; prefer [`schedule`](Self::schedule).
-    pub fn custom_schedule(mut self, interval: impl Into<String>, from: impl Into<String>) -> Self {
-        self.interval = interval.into();
-        self.from = from.into();
-        self
-    }
-
-    pub fn tags<I: IntoIterator<Item = S>, S: Into<String>>(mut self, tags: I) -> Self {
-        self.tags = tags.into_iter().map(Into::into).collect();
-        self
-    }
-
-    /// A stable identifier, generated by Kibana when omitted.
-    pub fn rule_id(mut self, rule_id: impl Into<String>) -> Self {
-        self.rule_id = Some(rule_id.into());
-        self
-    }
-
-    pub fn exceptions_list(mut self, lists: Vec<ListReference>) -> Self {
-        self.exceptions_list = lists;
-        self
-    }
 }
 
 /// Selects a rule by saved-object `id` or by its stable `rule_id`.
@@ -473,6 +361,46 @@ impl<'a> Security<'a> {
         )
     }
 
+    /// Replaces a rule by its `rule_id` or saved-object `id`. Supply exactly
+    /// one of those fields in the body. Prefer [`Self::patch_rule`] if you do
+    /// not manage the entire definition: PUT resets omitted fields.
+    ///
+    /// ```no_run
+    /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
+    /// use crabana::security::QueryRule;
+    ///
+    /// let rule = QueryRule::new("Login failures", "Per source", "event.outcome: failure")
+    ///     .rule_id("login-failures")
+    ///     .threshold(["source.ip"], 10)?
+    ///     .enabled(true);
+    /// let updated = client.security().update_rule(&rule).send_json().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn update_rule<B: Serialize + ?Sized>(&self, rule: &B) -> UpdateRule<'a> {
+        let request = self
+            .0
+            .request(
+                Method::PUT,
+                Scope::Space,
+                &["api", "detection_engine", "rules"],
+            )
+            .json(rule);
+
+        if let Some(body) = request.json_body() {
+            match (body.get("id"), body.get("rule_id")) {
+                (Some(Value::String(id)), None) | (None, Some(Value::String(id)))
+                    if !id.is_empty() => {}
+                _ => {
+                    return UpdateRule(request.invalid(
+                        "rule replacement needs exactly one nonempty id or rule_id".into(),
+                    ));
+                }
+            }
+        }
+        UpdateRule(request)
+    }
+
     /// Changes only the fields set on the returned builder. The selector is
     /// sent in the body and protected by checked setters. Deliberate overrides
     /// use [`PatchRule::unchecked_field`] or a replacement raw request body.
@@ -525,6 +453,34 @@ impl<'a> Security<'a> {
         )
     }
 
+    /// Sets the workflow status of alerts, given the `_id` of each alert hit
+    /// from [`Self::search_alerts`]. An empty ID list fails before HTTP.
+    ///
+    /// Kibana updates the alerts with an Elasticsearch update by query, so the
+    /// response counts what changed. IDs that match no alert are not an error;
+    /// compare [`AlertStatusUpdate::updated`] with the number of IDs sent.
+    pub fn set_alert_status<I, S>(&self, status: AlertStatus, ids: I) -> SetAlertStatus<'a>
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let ids: Vec<String> = ids.into_iter().map(Into::into).collect();
+        let request = self
+            .0
+            .request(
+                Method::POST,
+                Scope::Space,
+                &["api", "detection_engine", "signals", "status"],
+            )
+            .field("signal_ids", &ids)
+            .field("status", status);
+        SetAlertStatus(if ids.is_empty() {
+            request.invalid("alert status update needs at least one alert ID".into())
+        } else {
+            request
+        })
+    }
+
     /// Imports an NDJSON export. Partial failures are reported with HTTP 200.
     pub fn import_rules(&self, ndjson: impl Into<Vec<u8>>) -> ImportRules<'a> {
         ImportRules(
@@ -564,7 +520,8 @@ impl FindRules<'_> {
         Self(self.0.positive_param("per_page", per_page))
     }
 
-    /// A KQL filter over rule attributes, for example `alert.attributes.enabled: true`.
+    /// A KQL filter over rule attributes, for example `alert.attributes.enabled: true`
+    /// or `alert.attributes.tags: "soc"`. A bare `tags` filter does not match.
     pub fn filter(self, filter: &str) -> Self {
         Self(self.0.param("filter", filter))
     }
@@ -584,6 +541,42 @@ endpoint! {
 }
 
 impl SearchAlerts<'_> {
+    /// Decode each search hit as `H`, without redefining the search envelope.
+    /// Use [`AlertHit`] for typed documents or fields, or supply your own hit.
+    ///
+    /// ```no_run
+    /// use crabana::security::AlertHit;
+    ///
+    /// #[derive(serde::Deserialize)]
+    /// struct Source {
+    ///     #[serde(rename = "@timestamp")]
+    ///     timestamp: String,
+    /// }
+    ///
+    /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
+    /// let alerts = client.security().search_alerts()
+    ///     .source(["@timestamp"])
+    ///     .send_typed::<AlertHit<Source>>().await?;
+    /// for hit in alerts.hits.hits {
+    ///     if let Some(doc) = hit.source {
+    ///         println!("{}: {}", hit.id, doc.timestamp);
+    ///     }
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn send_typed<H: DeserializeOwned>(self) -> Result<AlertSearch<H>> {
+        self.send_with_aggregations().await
+    }
+
+    /// Like [`Self::send_typed`], but also decodes the `aggregations` object
+    /// into a caller-defined type matching [`Self::aggs`].
+    pub async fn send_with_aggregations<H: DeserializeOwned, A: DeserializeOwned>(
+        self,
+    ) -> Result<AlertSearch<H, A>> {
+        self.send().await?.json_as().await
+    }
+
     /// An Elasticsearch query, such as one built by [`crate::exceptions::query`].
     pub fn query(self, query: impl Serialize) -> Self {
         Self(self.0.field("query", query))
@@ -624,18 +617,88 @@ impl SearchAlerts<'_> {
     }
 }
 
-/// An Elasticsearch search response over detection alerts.
+endpoint! {
+    /// `POST /api/detection_engine/signals/status`
+    SetAlertStatus => AlertStatusUpdate
+}
+
+/// An alert's workflow status, `kibana.alert.workflow_status` in its document.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AlertStatus {
+    Open,
+    Acknowledged,
+    InProgress,
+    Closed,
+}
+
+impl AlertStatus {
+    /// The name Kibana uses, such as `in-progress`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Open => "open",
+            Self::Acknowledged => "acknowledged",
+            Self::InProgress => "in-progress",
+            Self::Closed => "closed",
+        }
+    }
+}
+
+impl fmt::Display for AlertStatus {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.pad(self.as_str())
+    }
+}
+
+/// The Elasticsearch update-by-query summary Kibana returns for
+/// [`Security::set_alert_status`].
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[non_exhaustive]
-pub struct AlertSearch {
-    pub hits: AlertHits,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub aggregations: Option<Map<String, Value>>,
+pub struct AlertStatusUpdate {
+    /// Alerts that matched the IDs.
+    pub total: u64,
+    /// Alerts whose status was written, including ones that already had it.
+    pub updated: u64,
+    #[serde(default)]
+    pub version_conflicts: u64,
+    /// Per-alert failures, as Elasticsearch reports them.
+    #[serde(default)]
+    pub failures: Vec<Value>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-impl AlertSearch {
+/// A search hit. With `_source: false`, only requested `fields` are returned.
+/// Unlike the mixture of dotted and nested keys in `_source`, `fields` uses
+/// dotted names and arrays of values. A field can be absent on a threshold alert.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[non_exhaustive]
+pub struct AlertHit<S = Value, F = Map<String, Value>> {
+    #[serde(rename = "_id")]
+    pub id: String,
+    #[serde(rename = "_index")]
+    pub index: String,
+    #[serde(rename = "_source", skip_serializing_if = "Option::is_none")]
+    pub source: Option<S>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fields: Option<F>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// An Elasticsearch search response over detection alerts. [`SearchAlerts::send_json`]
+/// keeps raw JSON hits; [`SearchAlerts::send_typed`] decodes each as `H`.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[non_exhaustive]
+pub struct AlertSearch<H = Value, A = Map<String, Value>> {
+    pub hits: AlertHits<H>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aggregations: Option<A>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+impl<H, A> AlertSearch<H, A> {
     /// The number of matching alerts, or a lower bound when
     /// [`TotalHits::relation`] is `gte`. Zero when the total was not tracked.
     pub fn total(&self) -> u64 {
@@ -643,14 +706,23 @@ impl AlertSearch {
     }
 }
 
+impl<H> AlertSearch<H> {
+    /// One named aggregation, or `None` when the search did not request it.
+    /// Indexing `aggregations` directly panics on a missing name.
+    pub fn aggregation(&self, name: &str) -> Option<&Value> {
+        self.aggregations.as_ref()?.get(name)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[non_exhaustive]
-pub struct AlertHits {
+#[serde(bound(deserialize = "H: Deserialize<'de>"))]
+pub struct AlertHits<H = Value> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub total: Option<TotalHits>,
     /// Each hit with its `_id`, `_index` and `_source` alert document.
     #[serde(default)]
-    pub hits: Vec<Value>,
+    pub hits: Vec<H>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -671,6 +743,11 @@ endpoint! {
 endpoint! {
     /// `POST /api/detection_engine/rules`
     CreateRule => DetectionRule
+}
+
+endpoint! {
+    /// `PUT /api/detection_engine/rules`
+    UpdateRule => DetectionRule
 }
 
 endpoint! {

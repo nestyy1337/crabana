@@ -4,13 +4,16 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{Fleet, FleetPage, Item};
-use crate::{
-    Error, Result, Scope,
-    http::{Method, Raw},
-    pagination::paginated,
-    request::endpoint,
-};
+use super::{Fleet, FleetPage, Item, PackagePolicy};
+use crate::{Error, Result, Scope, http::Method, pagination::paginated, request::endpoint};
+
+/// Fleet can return just the integration IDs or expand them to package policies.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum PackagePolicyRef {
+    Id(String),
+    Policy(Box<PackagePolicy>),
+}
 
 /// An agent policy returned by Fleet, grouping the integrations assigned to agents.
 ///
@@ -33,9 +36,23 @@ pub struct AgentPolicy {
     /// Present when listed with agent counts.
     #[serde(default)]
     pub agents: Option<u64>,
-    /// Populated when listed with full policies.
+    /// Ask for full policies (the default) to read the integration settings.
+    ///
+    /// ```no_run
+    /// # async fn list(client: &crabana::Kibana) -> crabana::Result<()> {
+    /// use crabana::fleet::PackagePolicyRef;
+    ///
+    /// let policy = client.fleet().get_agent_policy("linux").send_json().await?.item;
+    /// for integration in policy.package_policies {
+    ///     if let PackagePolicyRef::Policy(package) = integration {
+    ///         println!("{}: {} inputs", package.name, package.inputs.len());
+    ///     }
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
     #[serde(default)]
-    pub package_policies: Vec<Value>,
+    pub package_policies: Vec<PackagePolicyRef>,
     /// Unmodeled response fields. An edit resubmits only the supported writable fields.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -120,6 +137,8 @@ impl fmt::Debug for AgentPolicy {
 /// Optional settings are omitted until their setter is called.
 #[derive(Clone, Debug, Serialize)]
 pub struct NewAgentPolicy {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
     name: String,
     namespace: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -137,6 +156,7 @@ pub struct NewAgentPolicy {
 impl NewAgentPolicy {
     pub fn new(name: impl Into<String>, namespace: impl Into<String>) -> Self {
         Self {
+            id: None,
             name: name.into(),
             namespace: namespace.into(),
             description: None,
@@ -144,6 +164,13 @@ impl NewAgentPolicy {
             data_output_id: None,
             inactivity_timeout: None,
         }
+    }
+
+    /// Selects a stable ID for lookup with [`Fleet::get_agent_policy`]. If
+    /// omitted on creation, Fleet generates an ID. A create is not an upsert.
+    pub fn id(mut self, id: impl Into<String>) -> Self {
+        self.id = Some(id.into());
+        self
     }
 
     pub fn description(mut self, description: impl Into<String>) -> Self {
@@ -283,6 +310,7 @@ impl<'a> Fleet<'a> {
     }
 
     /// Creates a policy from a [`NewAgentPolicy`] or equivalent JSON.
+    /// Fleet also creates a default enrollment key for the new policy.
     pub fn create_agent_policy<B: Serialize + ?Sized>(&self, policy: &B) -> CreateAgentPolicy<'a> {
         CreateAgentPolicy(
             self.0
@@ -327,6 +355,8 @@ impl<'a> Fleet<'a> {
         self.update_agent_policy(&edit.id, edit)
     }
 
+    /// Deleting a policy also removes its enrollment keys and package policies
+    /// that are not shared with another agent policy.
     pub fn delete_agent_policy(&self, id: &str) -> DeleteAgentPolicy<'a> {
         DeleteAgentPolicy(
             self.0

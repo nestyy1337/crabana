@@ -16,8 +16,21 @@
 //! Streams fetch pages as they are polled. Dropping a stream stops further
 //! requests. Starting a stream overrides a builder's selected page, but keeps
 //! its filters and page size.
+//!
+//! The stream combinators come from `futures-util`; [`StreamExt`] and
+//! [`TryStreamExt`] are re-exported here so callers need no extra dependency:
+//!
+//! ```no_run
+//! use crabana::pagination::TryStreamExt;
+//!
+//! # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
+//! let rules: Vec<_> = client.security().find_rules().items().try_collect().await?;
+//! # let _ = rules;
+//! # Ok(())
+//! # }
+//! ```
+pub use futures_util::{StreamExt, TryStreamExt};
 use futures_util::{
-    StreamExt, TryStreamExt,
     future::BoxFuture,
     stream::{self, BoxStream},
 };

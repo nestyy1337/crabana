@@ -146,12 +146,21 @@ impl<T> Response<T> {
 
     /// Decodes the body into a type other than the endpoint's default.
     pub async fn json_as<U: DeserializeOwned>(self) -> Result<U> {
+        self.decode(|body| serde_json::from_slice(&body)).await
+    }
+
+    /// Keep the same size limit, diagnostic redaction and tracing when decoding
+    /// an NDJSON trailer rather than a single JSON document.
+    pub(crate) async fn decode<U>(
+        self,
+        parse: impl FnOnce(Bytes) -> serde_json::Result<U>,
+    ) -> Result<U> {
         let status = self.status_code();
         let headers = Box::new(self.headers().clone());
         #[cfg(feature = "tracing")]
         let operation = self.operation;
         let body = self.bytes().await?;
-        serde_json::from_slice(&body).map_err(|source| {
+        parse(body.clone()).map_err(|source| {
             #[cfg(feature = "tracing")]
             super::trace::decode_failed(operation, status, &source);
             Error::Decode {

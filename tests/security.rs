@@ -6,7 +6,10 @@ use common::Mock;
 use crabana::{
     Error, SortOrder,
     exceptions::{ListReference, NamespaceType},
-    security::{QueryLanguage, QueryRule, RiskScore, RuleSchedule, RuleSelector, Severity},
+    security::{
+        AlertHit, AlertStatus, QueryLanguage, QueryRule, RiskScore, RuleKind, RuleSchedule,
+        RuleSelector, Severity,
+    },
 };
 use serde_json::{Value, json};
 
@@ -111,7 +114,7 @@ async fn find_rules_sends_only_selected_options_and_decodes_pages() {
         .await
         .unwrap();
     assert_eq!((page.page, page.per_page, page.total), (2, 1, 3));
-    assert_eq!(page.data[0].severity, "high");
+    assert_eq!(page.data[0].severity, Severity::High);
     assert_eq!(
         page.data[0]
             .execution_summary
@@ -250,6 +253,69 @@ async fn alert_searches_send_only_set_options_and_decode_totals() {
 }
 
 #[tokio::test]
+async fn typed_hits_support_source_filtering_and_dotted_fields() {
+    #[derive(serde::Deserialize)]
+    struct Fields {
+        #[serde(rename = "kibana.alert.severity")]
+        severity: Vec<Severity>,
+    }
+
+    let mock = Mock::start().await;
+    mock.json(json!({"hits": {
+        "total": {"value": 1, "relation": "eq"},
+        "hits": [{"_id": "a", "_index": ".alerts", "fields": {"kibana.alert.severity": ["high"]}}]
+    }}));
+    let result = mock
+        .soc()
+        .security()
+        .search_alerts()
+        .source(false)
+        .fields(["kibana.alert.severity"])
+        .send_typed::<AlertHit<Value, Fields>>()
+        .await
+        .unwrap();
+
+    assert_eq!(result.total(), 1);
+    let hit = &result.hits.hits[0];
+    assert_eq!(hit.id, "a");
+    assert!(hit.source.is_none());
+    assert_eq!(hit.fields.as_ref().unwrap().severity, [Severity::High]);
+    mock.take()
+        .body(json!({"_source": false, "fields": ["kibana.alert.severity"]}));
+}
+
+#[tokio::test]
+async fn typed_aggregations_keep_the_search_envelope() {
+    #[derive(serde::Deserialize)]
+    struct Summary {
+        sources: Cardinality,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct Cardinality {
+        value: u64,
+    }
+
+    let mock = Mock::start().await;
+    mock.json(json!({
+        "hits": {"total": {"value": 12, "relation": "eq"}, "hits": []},
+        "aggregations": {"sources": {"value": 4}}
+    }));
+    let result = mock
+        .soc()
+        .security()
+        .search_alerts()
+        .size(0)
+        .aggs(json!({"sources": {"cardinality": {"field": "source.ip"}}}))
+        .send_with_aggregations::<Value, Summary>()
+        .await
+        .unwrap();
+
+    assert_eq!(result.total(), 12);
+    assert_eq!(result.aggregations.unwrap().sources.value, 4);
+}
+
+#[tokio::test]
 async fn rules_are_selected_by_saved_object_or_stable_id() {
     let mock = Mock::start().await;
     let client = mock.soc();
@@ -356,6 +422,109 @@ async fn query_rules_serialize_defaults_and_every_option() {
 }
 
 #[tokio::test]
+async fn typed_rules_send_the_right_language_and_type_specific_fields() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    let eql =
+        QueryRule::eql("Logins", "d", "authentication where true").language(QueryLanguage::Lucene);
+    mock.json(rule("eql"));
+    client.security().create_rule(&eql).send().await.unwrap();
+    mock.take().body(json!({
+        "type": "eql", "language": "eql", "name": "Logins", "description": "d",
+        "query": "authentication where true", "index": ["logs-*"], "severity": "medium",
+        "risk_score": 47, "enabled": false, "interval": "5m", "from": "now-6m", "tags": []
+    }));
+
+    let terms = QueryRule::new("New login", "d", "event.outcome:success")
+        .language(QueryLanguage::Lucene)
+        .new_terms(["user.name", "source.ip"], "now-7d")
+        .unwrap();
+    assert!(matches!(terms.fields().kind, RuleKind::NewTerms { .. }));
+    mock.json(rule("terms"));
+    client.security().create_rule(&terms).send().await.unwrap();
+    mock.take().body(json!({
+        "type": "new_terms", "language": "lucene", "name": "New login", "description": "d",
+        "query": "event.outcome:success", "index": ["logs-*"], "severity": "medium",
+        "risk_score": 47, "enabled": false, "interval": "5m", "from": "now-6m", "tags": [],
+        "new_terms_fields": ["user.name", "source.ip"], "history_window_start": "now-7d"
+    }));
+}
+
+#[test]
+fn invalid_rule_combinations_and_field_counts_are_rejected() {
+    let query = || QueryRule::new("n", "d", "q");
+    let eql = || QueryRule::eql("n", "d", "q");
+    assert!(query().threshold(Vec::<String>::new(), 1).is_ok());
+    assert!(query().threshold(["a", "b", "c", "d", "e"], 1).is_ok());
+    assert!(query().new_terms(["a", "b", "c"], "now-7d").is_ok());
+
+    for result in [
+        eql().threshold(["a"], 1),
+        eql().new_terms(["a"], "now-7d"),
+        query()
+            .threshold(["a"], 1)
+            .unwrap()
+            .new_terms(["b"], "now-7d"),
+        query().threshold(["a"], 0),
+        query().threshold(["a", "b", "c", "d", "e", "f"], 1),
+        query().threshold([""], 1),
+        query().new_terms(Vec::<String>::new(), "now-7d"),
+        query().new_terms(["a", "b", "c", "d"], "now-7d"),
+        query().new_terms([""], "now-7d"),
+        query().new_terms(["a"], ""),
+    ] {
+        assert!(matches!(result, Err(Error::InvalidRequest(_))));
+    }
+}
+
+#[tokio::test]
+async fn update_rule_replaces_the_definition_and_requires_one_selector() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    let security = client.security();
+    for invalid in [
+        json!({}),
+        json!({"id": "", "rule_id": "stable"}),
+        json!({"id": "a", "rule_id": "b"}),
+        json!({"rule_id": ""}),
+        json!({"id": 123}),
+        json!([]),
+    ] {
+        let error = security.update_rule(&invalid).send().await.unwrap_err();
+        assert!(matches!(error, Error::InvalidRequest(_)));
+    }
+    assert_eq!(mock.request_count(), 0);
+
+    let replacement = QueryRule::new("Failures", "d", "event.outcome: failure")
+        .threshold(["source.ip"], 10)
+        .unwrap()
+        .rule_id("stable-id");
+    let schedule = RuleSchedule::default();
+    assert_eq!(replacement.fields().interval, schedule.interval_value());
+    assert_eq!(replacement.fields().from, schedule.lookback_value());
+    assert_eq!(replacement.rule_type(), "threshold");
+    assert_eq!(replacement.stable_id(), Some("stable-id"));
+
+    let mut response = rule("saved");
+    response["type"] = json!("threshold");
+    mock.json(response);
+    let updated = security
+        .update_rule(&replacement)
+        .send_json()
+        .await
+        .unwrap();
+    assert_eq!(updated.rule_type, "threshold");
+    mock.take()
+        .route("PUT", "/s/soc/api/detection_engine/rules", &[])
+        .body(json!(replacement));
+
+    let raw = json!({"id": "saved", "type": "query", "name": "n", "description": "d", "severity": "low", "risk_score": 21});
+    mock.json(rule("saved"));
+    security.update_rule(&raw).send().await.unwrap();
+    mock.take().body(raw);
+}
+
+#[tokio::test]
 async fn patch_rule_sends_the_selector_and_only_changed_fields() {
     let mock = Mock::start().await;
     let client = mock.soc();
@@ -395,6 +564,41 @@ async fn patch_rule_sends_the_selector_and_only_changed_fields() {
         .unwrap();
     mock.take()
         .body(json!({"rule_id": "stable", "enabled": false}));
+}
+
+#[tokio::test]
+async fn export_preserves_bytes_and_reports_missing_rules_even_at_http_200() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    let export = client.security().export_rules().rule_ids(["a", "missing"]);
+    let body = concat!(
+        "{\"rule_id\":\"a\"}\r\n",
+        "{\"exported_count\":1,\"exported_rules_count\":1,",
+        "\"missing_rules\":[{\"rule_id\":\"missing\"}]}\r\n\n"
+    );
+    mock.reply(200, body);
+    let result = export
+        .clone()
+        .exclude_export_details(true)
+        .send_export()
+        .await
+        .unwrap();
+    assert_eq!(result.ndjson, body);
+    assert_eq!(result.summary.exported_rules_count, 1);
+    assert_eq!(result.summary.missing_rules[0].rule_id, "missing");
+    mock.take().route(
+        "POST",
+        "/s/soc/api/detection_engine/rules/_export",
+        &[("exclude_export_details", "false")],
+    );
+
+    for incomplete in ["", "{\"rule_id\":\"a\"}\n", "{\"exported_count\":1"] {
+        mock.reply(200, incomplete);
+        let Err(Error::Decode { status, .. }) = export.clone().send_export().await else {
+            panic!("expected decode failure on {incomplete:?}");
+        };
+        assert_eq!(status, 200);
+    }
 }
 
 #[tokio::test]
@@ -579,4 +783,58 @@ async fn patches_cannot_silently_change_the_selector_or_bypass_validation() {
     mock.take().body(json!({
         "id": "a", "interval": "10m", "from": "now-11m", "rule_id": "deliberate"
     }));
+}
+
+#[tokio::test]
+async fn alert_status_updates_send_ids_and_report_counts() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    mock.json(
+        json!({"took": 35, "total": 2, "updated": 1, "version_conflicts": 0,
+                     "failures": [], "batches": 1}),
+    );
+    let update = client
+        .security()
+        .set_alert_status(AlertStatus::Acknowledged, ["a1", "a2"])
+        .send_json()
+        .await
+        .unwrap();
+    assert_eq!((update.total, update.updated), (2, 1));
+    assert_eq!(update.extra["took"], 35);
+    mock.take()
+        .route("POST", "/s/soc/api/detection_engine/signals/status", &[])
+        .body(json!({"signal_ids": ["a1", "a2"], "status": "acknowledged"}));
+
+    let empty: [&str; 0] = [];
+    let error = client
+        .security()
+        .set_alert_status(AlertStatus::Closed, empty)
+        .send()
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, crabana::Error::InvalidRequest(_)),
+        "{error:?}"
+    );
+    assert_eq!(mock.request_count(), 0);
+    assert_eq!(AlertStatus::InProgress.to_string(), "in-progress");
+    assert_eq!(
+        format!("[{:<8}]", Severity::High),
+        "[high    ]",
+        "Display honours width"
+    );
+}
+
+#[tokio::test]
+async fn decoded_rules_keep_integer_risk_scores_and_typed_severity() {
+    let rule: crabana::security::DetectionRule = serde_json::from_value(json!({
+        "id": "x", "rule_id": "r", "name": "n", "description": "d", "enabled": true,
+        "severity": "critical", "risk_score": 73, "type": "query"
+    }))
+    .unwrap();
+    assert_eq!(rule.severity, Severity::Critical);
+    assert!(Severity::Critical > Severity::High);
+    let back = serde_json::to_value(&rule).unwrap();
+    assert_eq!(back["risk_score"], json!(73));
+    assert_eq!(back["severity"], "critical");
 }

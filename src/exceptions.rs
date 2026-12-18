@@ -19,10 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::{
-    Kibana, Request, Scope, SortOrder,
-    http::{Method, Raw},
-    pagination::paginated,
-    request::endpoint,
+    Kibana, Request, Scope, SortOrder, http::Method, pagination::paginated, request::endpoint,
 };
 
 /// Whether an exception list or item belongs to one space or is shared across spaces.
@@ -63,10 +60,12 @@ impl OsType {
 }
 
 /// Identifies a list for rule associations and exports.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ListReference {
+    /// Saved-object ID, which can change when copying a rule between spaces.
     pub id: String,
+    /// Stable identifier to use when comparing associations across spaces.
     pub list_id: String,
     pub namespace_type: NamespaceType,
     #[serde(rename = "type")]
@@ -449,7 +448,7 @@ pub enum Operator {
 }
 
 /// Conditions inside [`Entry::Nested`]. Nesting is one level deep.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum NestedEntry {
@@ -470,7 +469,7 @@ pub enum NestedEntry {
 }
 
 /// A value list referenced by [`Entry::List`].
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ValueListReference {
     pub id: String,
@@ -489,7 +488,7 @@ impl ValueListReference {
 }
 
 /// One condition in an exception item. The item's entries are combined with AND.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum Entry {

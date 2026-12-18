@@ -93,6 +93,9 @@ endpoint! {
 }
 
 impl CreateEnrollmentKey<'_> {
+    /// Kibana appends ` (<uuid>)` to this name. On 9.5.5 reusing a name
+    /// within a policy can fail with 409 even after revocation, yet concurrent
+    /// creates can both succeed. Track keys by ID, not by name.
     pub fn name(self, name: &str) -> Self {
         Self(self.0.field("name", name))
     }

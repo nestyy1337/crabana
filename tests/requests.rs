@@ -158,11 +158,11 @@ async fn extension_maps_cannot_override_modeled_identity() {
     let mock = Mock::start().await;
     let client = mock.client();
     let mut space = Space::new("intended-space", "Intended");
-    space.extra.insert("color".into(), json!("#aabbcc"));
+    space.extra.insert("solution".into(), json!("security"));
     mock.json(json!({"id": "intended-space", "name": "Intended"}));
     client.spaces().create(&space).send().await.unwrap();
     mock.take().body(json!({
-        "id": "intended-space", "name": "Intended", "disabledFeatures": [], "color": "#aabbcc"
+        "id": "intended-space", "name": "Intended", "disabledFeatures": [], "solution": "security"
     }));
 
     space.extra.insert("id".into(), json!("other-space"));

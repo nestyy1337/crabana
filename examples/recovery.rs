@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use crabana::{
-    Error, Kibana, Result,
+    Error, Kibana, Result, ResultExt,
     cases::{CasePatch, CaseStatus},
     http::{Credentials, StatusCode, TransportBuilder, Url},
     security::{DetectionRule, QueryRule, RuleSelector},
@@ -71,18 +71,12 @@ where
 /// checked, since the body can fail after Kibana has answered, including when
 /// it exceeds the configured size limit. Read-back uses the same limit and
 /// can fail too; recovery does not automatically raise it.
-async fn create_or_find(client: &Kibana, rule: &QueryRule, rule_id: &str) -> Result<DetectionRule> {
-    let created = async {
-        client
-            .security()
-            .create_rule(rule)
-            .send()
-            .await?
-            .json()
-            .await
-    }
-    .await;
-    match created {
+async fn create_or_find(client: &Kibana, rule: &QueryRule) -> Result<DetectionRule> {
+    let rule_id = rule
+        .stable_id()
+        .ok_or_else(|| Error::InvalidRequest("recovery requires an explicit rule_id".into()))?;
+
+    match client.security().create_rule(rule).send_json().await {
         Ok(rule) => Ok(rule),
         Err(error)
             if matches!(
@@ -91,7 +85,7 @@ async fn create_or_find(client: &Kibana, rule: &QueryRule, rule_id: &str) -> Res
                     | Error::Body { .. }
                     | Error::Decode { .. }
                     | Error::ResponseTooLarge { .. }
-            ) || error.status() == Some(StatusCode::CONFLICT) =>
+            ) || error.is_conflict() =>
         {
             // A successful status that arrived before the failure shows Kibana
             // accepted the request, not that the rule is as requested.
@@ -101,9 +95,7 @@ async fn create_or_find(client: &Kibana, rule: &QueryRule, rule_id: &str) -> Res
             client
                 .security()
                 .get_rule(RuleSelector::RuleId(rule_id))
-                .send()
-                .await?
-                .json()
+                .send_json()
                 .await
         }
         Err(error) => Err(error),
@@ -113,10 +105,15 @@ async fn create_or_find(client: &Kibana, rule: &QueryRule, rule_id: &str) -> Res
 /// On HTTP 409 the case changed since it was read: read it again and reapply.
 async fn close_case(client: &Kibana, case_id: &str) -> Result<()> {
     for _ in 0..3 {
-        let case = client.cases().get(case_id).send().await?.json().await?;
+        let case = client.cases().get(case_id).send_json().await?;
+        // A no-op patch can return 406, including after a concurrent close.
+        if case.status == CaseStatus::Closed {
+            return Ok(());
+        }
+
         let patch = CasePatch::new(&case.id, &case.version).status(CaseStatus::Closed);
         match client.cases().update([patch]).send().await {
-            Err(error) if error.status() == Some(StatusCode::CONFLICT) => {}
+            Err(error) if error.is_conflict() => {}
             other => return other.map(|_| ()),
         }
     }
@@ -134,7 +131,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         Kibana::new(transport).space(std::env::var("KIBANA_SPACE").unwrap_or("default".into()))?;
 
     let status = retry_read(Duration::from_secs(60), || async {
-        client.status().send().await?.json().await
+        client.status().send_json().await
     })
     .await?;
     println!("Kibana {}", status["version"]["number"]);
@@ -144,12 +141,12 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         "Safe to delete",
         "event.outcome: failure",
     )
-    .rule_id("recovery-example");
-    let created = create_or_find(&client, &rule, "recovery-example").await?;
+    .rule_id(format!("recovery-{}", uuid::Uuid::new_v4()));
+    let created = create_or_find(&client, &rule).await?;
     println!("rule {} exists", created.rule_id);
     client
         .security()
-        .delete_rule(RuleSelector::RuleId("recovery-example"))
+        .delete_rule(RuleSelector::Id(&created.id))
         .send()
         .await?;
 
@@ -157,9 +154,14 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         close_case(&client, &case_id).await?;
     }
 
-    match client.cases().get("does-not-exist").send().await {
-        Err(error) => println!("{error}: {}", error.message().unwrap_or_default()),
-        Ok(_) => println!("unexpectedly found a case"),
+    let case = client
+        .cases()
+        .get("does-not-exist")
+        .send_json()
+        .await
+        .optional()?;
+    if case.is_none() {
+        println!("case not found");
     }
     Ok(())
 }
@@ -206,7 +208,7 @@ mod tests {
                 found.clone()
             });
 
-            let result = create_or_find(&client, &rule, "recovery-example").await;
+            let result = create_or_find(&client, &rule).await;
             if oversized_readback {
                 assert!(matches!(
                     result,

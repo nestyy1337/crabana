@@ -5,14 +5,14 @@ use crabana::{
     Error, SortOrder,
     fleet::{
         AgentPolicy, AgentSelection, BulkActionResult, DiagnosticMetric, NewAgentPolicy,
-        NewPackagePolicy, PackagePolicy, PackageRef, PolicyInput, PolicyStream,
+        NewPackagePolicy, PackagePolicy, PackagePolicyRef, PackageRef, PolicyInput, PolicyStream,
     },
 };
 use serde_json::{Value, json};
 
 fn policy(id: &str) -> Value {
     json!({"id": id, "name": "SOC Linux", "namespace": "default", "revision": 3,
-           "status": "active", "agents": 2, "package_policies": [{"id": "pp"}], "is_managed": false})
+           "status": "active", "agents": 2, "package_policies": [package_policy("pp")], "is_managed": false})
 }
 
 fn package_policy(id: &str) -> Value {
@@ -131,7 +131,9 @@ async fn agents_are_listed_read_and_managed_individually() {
         .json()
         .await
         .unwrap();
-    assert_eq!(page.items[0].local_metadata["host"]["hostname"], "web-1");
+    assert_eq!(page.items[0].host_name(), Some("web-1"));
+    assert_eq!(page.items[0].agent_version(), None);
+    assert_eq!(page.items[0].tag_list(), ["dmz"]);
     mock.take().route(
         "GET",
         "/s/soc/api/fleet/agents",
@@ -161,20 +163,40 @@ async fn agents_are_listed_read_and_managed_individually() {
     mock.take()
         .route("GET", "/s/soc/api/fleet/agents/a%2F1", &[]);
 
-    mock.json(json!({"results": {"online": 1}}));
-    client
+    let counts = json!({"all": 3, "active": 2, "online": 1, "offline": 1,
+        "inactive": 1, "error": 0, "updating": 0, "events": 0, "other": 0, "total": 2});
+    let mut wrapped = counts.clone();
+    wrapped["unenrolled"] = json!(0);
+    wrapped["orphaned"] = json!(0);
+    mock.json(json!({"results": wrapped}));
+    let status = client
         .fleet()
         .agent_status()
         .policy_id("p1")
         .kuery("tags:dmz")
-        .send()
+        .send_json()
         .await
         .unwrap();
+    assert_eq!((status.results.online, status.results.all), (1, 3));
+    assert_eq!(status.results.orphaned, Some(0));
+    assert_eq!(status.results.extra["events"], 0);
     mock.take().route(
         "GET",
         "/s/soc/api/fleet/agent_status",
         &[("policyId", "p1"), ("kuery", "tags:dmz")],
     );
+
+    mock.json(counts);
+    let older = client
+        .fleet()
+        .agent_status()
+        .send_json()
+        .await
+        .unwrap()
+        .results;
+    assert_eq!((older.online, older.orphaned), (1, None));
+    mock.take()
+        .route("GET", "/s/soc/api/fleet/agent_status", &[]);
 
     mock.json(json!({}));
     client
@@ -617,13 +639,19 @@ async fn agent_policies_lifecycle() {
         (page.items[0].agents, page.items[0].package_policies.len()),
         (Some(2), 1)
     );
+    assert!(matches!(
+        &page.items[0].package_policies[0],
+        PackagePolicyRef::Policy(policy) if policy.id == "pp" && policy.package.name == "system"
+    ));
     mock.take().route(
         "GET",
         "/s/soc/api/fleet/agent_policies",
         &[("full", "true"), ("perPage", "50")],
     );
-    mock.json(json!({"items": [], "page": 2, "perPage": 1, "total": 0}));
-    client
+    let mut compact = policy("p1");
+    compact["package_policies"] = json!(["pp"]);
+    mock.json(json!({"items": [compact], "page": 2, "perPage": 1, "total": 2}));
+    let compact = client
         .fleet()
         .find_agent_policies()
         .full(false)
@@ -632,9 +660,12 @@ async fn agent_policies_lifecycle() {
         .kuery("name:SOC*")
         .sort_field("updated_at")
         .sort_order(SortOrder::Asc)
-        .send()
+        .send_json()
         .await
         .unwrap();
+    assert!(
+        matches!(&compact.items[0].package_policies[0], PackagePolicyRef::Id(id) if id == "pp")
+    );
     mock.take().route(
         "GET",
         "/s/soc/api/fleet/agent_policies",
@@ -664,11 +695,12 @@ async fn agent_policies_lifecycle() {
         .route("GET", "/s/soc/api/fleet/agent_policies/p1", &[]);
 
     let definition = NewAgentPolicy::new("SOC Linux", "default")
+        .id("p1")
         .description("Linux servers")
         .monitoring_enabled(["logs", "metrics"])
         .data_output_id("default-output")
         .inactivity_timeout(1_209_600);
-    let expected = json!({"name": "SOC Linux", "namespace": "default", "description": "Linux servers",
+    let expected = json!({"id": "p1", "name": "SOC Linux", "namespace": "default", "description": "Linux servers",
         "monitoring_enabled": ["logs", "metrics"], "data_output_id": "default-output", "inactivity_timeout": 1_209_600});
     mock.json(json!({"item": policy("p1")}));
     client
@@ -761,7 +793,7 @@ async fn agent_policies_lifecycle() {
 }
 
 #[tokio::test]
-async fn package_policies_use_the_simplified_format() {
+async fn package_policies_accept_simplified_definitions_and_return_full_inputs() {
     let mock = Mock::start().await;
     let client = mock.soc();
     mock.json(json!({"items": [package_policy("pp")], "page": 1, "perPage": 10, "total": 1}));
@@ -770,7 +802,7 @@ async fn package_policies_use_the_simplified_format() {
         .find_package_policies()
         .page(1)
         .per_page(10)
-        .kuery("ingest-package-policies.package.name:system")
+        .kuery("fleet-package-policies.package.name:system")
         .sort_field("name")
         .sort_order(SortOrder::Asc)
         .send()
@@ -786,7 +818,7 @@ async fn package_policies_use_the_simplified_format() {
         &[
             ("page", "1"),
             ("perPage", "10"),
-            ("kuery", "ingest-package-policies.package.name:system"),
+            ("kuery", "fleet-package-policies.package.name:system"),
             ("sortField", "name"),
             ("sortOrder", "asc"),
         ],
@@ -812,6 +844,7 @@ async fn package_policies_use_the_simplified_format() {
 
     let definition =
         NewPackagePolicy::new("system-1", "default", PackageRef::new("system", "2.5.0"))
+            .id("pp")
             .policy_id("p1")
             .policy_id("p2")
             .description("Syslog")
@@ -830,7 +863,7 @@ async fn package_policies_use_the_simplified_format() {
             )
             .input("system-system/metrics", PolicyInput::new().enabled(false));
     let expected = json!({
-        "name": "system-1", "namespace": "default", "policy_ids": ["p1", "p2"],
+        "id": "pp", "name": "system-1", "namespace": "default", "policy_ids": ["p1", "p2"],
         "package": {"name": "system", "version": "2.5.0"}, "description": "Syslog",
         "inputs": {
             "system-logfile": {"enabled": true, "vars": {"preserve_original_event": false}, "streams": {
@@ -840,20 +873,42 @@ async fn package_policies_use_the_simplified_format() {
             "system-system/metrics": {"enabled": false}
         }
     });
-    mock.json(json!({"item": package_policy("pp")}));
-    client
+    let mut created = package_policy("pp");
+    created["version"] = json!("WzMsMV0=");
+    mock.json(json!({"item": created}));
+    let created = client
         .fleet()
         .create_package_policy(&definition)
-        .send()
+        .send_json()
         .await
-        .unwrap();
+        .unwrap()
+        .item;
     mock.take()
         .route(
             "POST",
             "/s/soc/api/fleet/package_policies",
-            &[("format", "simplified")],
+            &[("format", "legacy")],
         )
         .body(expected.clone());
+
+    let edit = created.edit().description("No extra GET");
+    mock.json(json!({"item": package_policy("pp")}));
+    client
+        .fleet()
+        .update_package_policy(&edit)
+        .send()
+        .await
+        .unwrap();
+    mock.take()
+        .route("PUT", "/s/soc/api/fleet/package_policies/pp", &[]);
+
+    let error = client
+        .fleet()
+        .update_package_policy(definition.replacing("different"))
+        .send()
+        .await
+        .unwrap_err();
+    assert!(matches!(error, Error::InvalidRequest(_)));
 
     mock.json(json!({"item": package_policy("pp")}));
     client
@@ -866,7 +921,7 @@ async fn package_policies_use_the_simplified_format() {
         .route(
             "PUT",
             "/s/soc/api/fleet/package_policies/pp",
-            &[("format", "simplified")],
+            &[("format", "legacy")],
         )
         .body(expected);
 
@@ -948,60 +1003,33 @@ async fn package_policies_use_the_simplified_format() {
 }
 
 #[tokio::test]
-async fn package_policy_edits_require_full_inputs_and_a_version() {
+async fn simplified_reads_are_keyed_by_name_and_full_edits_require_a_version() {
     let mock = Mock::start().await;
     let client = mock.soc();
     let mut simplified = package_policy("pp");
     simplified["inputs"] = json!({"system-logfile": {
         "enabled": true,
-        "vars": {"preserve_original_event": false},
+        "vars": {"key": "vars-secret"},
         "streams": {"system.syslog": {"vars": {"paths": ["/var/log/syslog"]}}}
     }});
-    simplified["vars"] = json!({"api_key": "vars-secret"});
-    simplified["version"] = json!("WzMsMV0=");
-    let definition =
-        NewPackagePolicy::new("system-1", "default", PackageRef::new("system", "2.5.0"));
-    for create in [true, false] {
-        mock.json(json!({"item": simplified}));
-        let response = if create {
-            client
-                .fleet()
-                .create_package_policy(&definition)
-                .send()
-                .await
-                .unwrap()
-        } else {
-            client
-                .fleet()
-                .update_package_policy(definition.replacing("pp"))
-                .send()
-                .await
-                .unwrap()
-        };
-        let policy = response.json().await.unwrap().item;
-        mock.take();
-        let error = client
-            .fleet()
-            .update_package_policy(&policy.edit().name("renamed"))
-            .send()
-            .await
-            .unwrap_err();
-        assert!(
-            matches!(&error, Error::InvalidRequest(message) if message.contains("get_package_policy")),
-            "{error:?}"
-        );
-        let edit = policy.edit().inputs(json!([]));
-        let error = client
-            .fleet()
-            .update_package_policy(&edit)
-            .send()
-            .await
-            .unwrap_err();
-        assert!(
-            matches!(&error, Error::InvalidRequest(message) if message.contains("get_package_policy")),
-            "{error:?}"
-        );
-    }
+    mock.json(json!({"item": simplified}));
+    let policy = client
+        .fleet()
+        .get_package_policy("pp")
+        .simplified()
+        .send_json()
+        .await
+        .unwrap()
+        .item;
+    assert_eq!(policy.inputs["system-logfile"]["enabled"], true);
+    assert!(!format!("{policy:?}").contains("vars-secret"));
+    mock.take().route(
+        "GET",
+        "/s/soc/api/fleet/package_policies/pp",
+        &[("format", "simplified")],
+    );
+
+    assert!(serde_json::from_value::<PackagePolicy>(simplified).is_err());
     for version in [Value::Null, json!("")] {
         let mut stored = package_policy("pp");
         stored["version"] = version;
@@ -1110,4 +1138,15 @@ async fn packages_and_outputs() {
         1
     );
     mock.take().route("GET", "/s/soc/api/fleet/outputs", &[]);
+}
+
+#[test]
+fn untagged_agents_have_an_empty_tag_list() {
+    let agent: crabana::fleet::Agent = serde_json::from_value(json!({
+        "id": "a", "local_metadata": {"elastic": {"agent": {"version": "9.5.5"}}}
+    }))
+    .unwrap();
+
+    assert_eq!(agent.tag_list(), &[] as &[String]);
+    assert_eq!(agent.agent_version(), Some("9.5.5"));
 }
