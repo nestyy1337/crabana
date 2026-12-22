@@ -1037,6 +1037,20 @@ async fn package_policies_accept_simplified_definitions_and_return_full_inputs()
         .no_body();
 }
 
+#[test]
+fn package_policy_edits_keep_the_policys_own_output() {
+    for (stored, sent) in [
+        (json!("cold-storage"), Some(json!("cold-storage"))),
+        (json!(null), None),
+    ] {
+        let mut policy = package_policy("pp");
+        policy["output_id"] = stored;
+        let policy: PackagePolicy = serde_json::from_value(policy).unwrap();
+        let body = serde_json::to_value(policy.edit().name("Renamed")).unwrap();
+        assert_eq!(body.get("output_id"), sent.as_ref());
+    }
+}
+
 #[tokio::test]
 async fn simplified_reads_are_keyed_by_name_and_full_edits_require_a_version() {
     let mock = Mock::start().await;
