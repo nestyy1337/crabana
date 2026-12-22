@@ -34,6 +34,73 @@ async fn extra_patch_fields_preserve_case_identity_and_version() {
     }
 }
 
+#[test]
+fn an_extra_patch_field_may_not_repeat_a_key() {
+    #[derive(serde::Serialize)]
+    struct Connector {
+        id: &'static str,
+        #[serde(flatten)]
+        extra: Value,
+    }
+
+    let connector = Connector {
+        id: "jira",
+        extra: json!({"id": "other"}),
+    };
+    let error = CasePatch::new("a", "v1")
+        .field("connector", connector)
+        .unwrap_err();
+    assert!(
+        matches!(error, crabana::Error::InvalidRequest(_)),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn debug_output_names_extra_fields_without_their_values() {
+    use crabana::{
+        fleet::{AgentPolicy, NewAgentPolicy},
+        security::QueryRule,
+    };
+
+    let secret = json!({"api_key": "do-not-log-this-key"});
+    let policy: AgentPolicy =
+        serde_json::from_value(json!({"id": "p", "name": "P", "namespace": "default", "revision": 1, "inactivity_timeout": 60})).unwrap();
+    let rule = QueryRule::new("Rule", "d", "*")
+        .field("actions", &secret)
+        .unwrap();
+    let shown = [
+        format!("{rule:?}"),
+        format!("{:?}", rule.fields()),
+        format!(
+            "{:?}",
+            NewCase::security("Case", "d")
+                .field("customFields", &secret)
+                .unwrap()
+        ),
+        format!(
+            "{:?}",
+            NewAgentPolicy::new("P", "default")
+                .field("overrides", &secret)
+                .unwrap()
+        ),
+        format!(
+            "{:?}",
+            policy.edit().unwrap().field("overrides", &secret).unwrap()
+        ),
+    ];
+    for (output, name) in shown.iter().zip([
+        "actions",
+        "actions",
+        "customFields",
+        "overrides",
+        "overrides",
+    ]) {
+        assert!(output.contains(name), "{output}");
+        assert!(!output.contains("do-not-log-this-key"), "{output}");
+    }
+}
+
 fn case(id: &str, status: &str) -> Value {
     json!({
         "id": id, "version": "WzEsMV0=", "title": "Brute force", "description": "d",

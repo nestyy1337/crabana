@@ -5,7 +5,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{Fleet, FleetPage, Item};
-use crate::{Request, Result, Scope, http::Method, pagination::paginated, request::endpoint};
+use crate::{
+    Request, Result, Scope,
+    http::{ExtraFields, Method},
+    pagination::paginated,
+    request::endpoint,
+};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -327,8 +332,9 @@ impl fmt::Debug for PolicyStream {
 
 /// A package policy in the simplified format, for [`Fleet::create_package_policy`]
 /// and, through [`replacing`](Self::replacing), [`Fleet::update_package_policy`].
-/// Unset inputs use package defaults. `Debug` output omits variable values and
-/// everything set with [`field`](Self::field), which can hold credentials.
+/// Unset inputs use package defaults. `Debug` output shows only the names of
+/// variables and of the fields set with [`field`](Self::field), whose values can
+/// be credentials.
 #[derive(Clone, Serialize)]
 pub struct NewPackagePolicy {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -343,7 +349,7 @@ pub struct NewPackagePolicy {
     #[serde(skip_serializing_if = "Option::is_none")]
     description: Option<String>,
     #[serde(flatten)]
-    extra: Map<String, Value>,
+    extra: ExtraFields,
 }
 
 impl fmt::Debug for NewPackagePolicy {
@@ -357,7 +363,8 @@ impl fmt::Debug for NewPackagePolicy {
             .field("inputs", &self.inputs)
             .field("vars", &VarNames(&self.vars))
             .field("description", &self.description)
-            .finish_non_exhaustive()
+            .field("extra", &self.extra)
+            .finish()
     }
 }
 
@@ -372,7 +379,7 @@ impl NewPackagePolicy {
             inputs: BTreeMap::new(),
             vars: BTreeMap::new(),
             description: None,
-            extra: Map::new(),
+            extra: ExtraFields::default(),
         }
     }
 
@@ -400,10 +407,10 @@ impl NewPackagePolicy {
     /// Enterprise license, or `additional_datastreams_permissions`, which needs
     /// Kibana 9.1. A field that the policy already sends, such as `name`, makes
     /// the request fail with
-    /// [`Error::InvalidRequest`](crate::Error::InvalidRequest).
+    /// [`Error::InvalidRequest`](crate::Error::InvalidRequest). An update keeps
+    /// such a field when it is left out; see [`replacing`](Self::replacing).
     pub fn field(mut self, name: &str, value: impl Serialize) -> Result<Self> {
-        let value = crate::http::to_json(&value)?;
-        self.extra.insert(name.to_owned(), value);
+        self.extra.set(name, value)?;
         Ok(self)
     }
 
@@ -418,9 +425,14 @@ impl NewPackagePolicy {
         self
     }
 
-    /// Replaces the whole of package policy `id` with this definition. Existing
-    /// configuration this definition does not set reverts to package defaults;
-    /// to change a retrieved policy instead, use [`PackagePolicy::edit`].
+    /// Replaces package policy `id` with this definition. Inputs and variables
+    /// this definition does not set revert to package defaults; to change a
+    /// retrieved policy instead, use [`PackagePolicy::edit`].
+    ///
+    /// Kibana keeps other settings that are left out, such as
+    /// `additional_datastreams_permissions` and, from 9.0 on, `output_id`. To
+    /// clear them, set an empty list or null with [`field`](Self::field).
+    ///
     /// An explicit [`Self::id`] must match the replacement ID.
     pub fn replacing<'p>(&'p self, id: &'p str) -> PackagePolicyUpdate<'p> {
         PackagePolicyUpdate::Replace { id, policy: self }

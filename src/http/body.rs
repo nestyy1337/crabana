@@ -6,7 +6,7 @@ use serde::{
     Deserialize, Deserializer, Serialize,
     de::{self, MapAccess, SeqAccess, Visitor},
 };
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::{Error, Result};
 
@@ -92,6 +92,26 @@ impl fmt::Debug for Body {
 pub(crate) fn to_json<T: Serialize + ?Sized>(value: &T) -> Result<Value> {
     encode_json(value)?;
     serde_json::to_value(value).map_err(Error::serialize)
+}
+
+/// The fields a caller added to a definition with its `field` setter. They can
+/// hold credentials, such as the headers of a webhook action, so `Debug` output
+/// shows only their names.
+#[derive(Clone, Default, Serialize)]
+#[serde(transparent)]
+pub(crate) struct ExtraFields(Map<String, Value>);
+
+impl ExtraFields {
+    pub(crate) fn set(&mut self, name: &str, value: impl Serialize) -> Result<()> {
+        self.0.insert(name.to_owned(), to_json(&value)?);
+        Ok(())
+    }
+}
+
+impl fmt::Debug for ExtraFields {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_set().entries(self.0.keys()).finish()
+    }
 }
 
 fn encode_json<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>> {

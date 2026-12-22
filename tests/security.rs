@@ -854,7 +854,7 @@ async fn rules_take_unmodeled_fields_but_not_a_second_value_for_a_modeled_one() 
     mock.json(self::rule("r1"));
     let actions = json!([{"id": "slack", "action_type_id": ".slack", "params": {}}]);
     let extended = rule().field("actions", &actions).unwrap();
-    assert_eq!(extended.fields().extra["actions"], actions);
+    assert_eq!(serde_json::to_value(&extended).unwrap()["actions"], actions);
     client
         .security()
         .create_rule(&extended)

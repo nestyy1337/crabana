@@ -5,7 +5,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{Fleet, FleetPage, Item, PackagePolicy};
-use crate::{Error, Result, Scope, http::Method, pagination::paginated, request::endpoint};
+use crate::{
+    Error, Result, Scope,
+    http::{ExtraFields, Method},
+    pagination::paginated,
+    request::endpoint,
+};
 
 /// Fleet can return just the integration IDs or expand them to package policies.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -134,7 +139,8 @@ impl fmt::Debug for AgentPolicy {
 /// [`Fleet::update_agent_policy`].
 /// For changes to a retrieved policy, prefer [`AgentPolicy::edit`] to retain
 /// its inactivity timeout instead of accepting the server's default.
-/// Optional settings are omitted until their setter is called.
+/// Optional settings are omitted until their setter is called. `Debug` output
+/// shows only the names of the fields set with [`field`](Self::field).
 #[derive(Clone, Debug, Serialize)]
 pub struct NewAgentPolicy {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -152,7 +158,7 @@ pub struct NewAgentPolicy {
     #[serde(skip_serializing_if = "Option::is_none")]
     inactivity_timeout: Option<u64>,
     #[serde(flatten)]
-    extra: Map<String, Value>,
+    extra: ExtraFields,
 }
 
 impl NewAgentPolicy {
@@ -165,7 +171,7 @@ impl NewAgentPolicy {
             monitoring_enabled: None,
             data_output_id: None,
             inactivity_timeout: None,
-            extra: Map::new(),
+            extra: ExtraFields::default(),
         }
     }
 
@@ -232,8 +238,7 @@ impl NewAgentPolicy {
     /// `is_protected` here, or refuses it without a Platinum license. Set it
     /// later with [`AgentPolicyEdit::field`].
     pub fn field(mut self, name: &str, value: impl Serialize) -> Result<Self> {
-        let value = crate::http::to_json(&value)?;
-        self.extra.insert(name.to_owned(), value);
+        self.extra.set(name, value)?;
         Ok(self)
     }
 }

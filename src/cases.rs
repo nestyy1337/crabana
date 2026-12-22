@@ -11,8 +11,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Error, Kibana, Result, Scope, SortOrder, http::Method, pagination::paginated,
-    request::endpoint, security::Severity,
+    Error, Kibana, Result, Scope, SortOrder,
+    http::{ExtraFields, Method},
+    pagination::paginated,
+    request::endpoint,
+    security::Severity,
 };
 
 /// The case owner used by the Security solution.
@@ -76,7 +79,8 @@ impl fmt::Display for CaseStatus {
 }
 
 /// A case definition for [`Cases::create`]. Cases have no external connector
-/// and do not sync alert status unless configured.
+/// and do not sync alert status unless configured. `Debug` output shows only the
+/// names of the fields set with [`field`](Self::field).
 #[derive(Clone, Debug, Serialize)]
 pub struct NewCase {
     title: String,
@@ -87,7 +91,7 @@ pub struct NewCase {
     connector: Value,
     settings: CaseSettings,
     #[serde(flatten)]
-    extra: Map<String, Value>,
+    extra: ExtraFields,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -110,7 +114,7 @@ impl NewCase {
             tags: Vec::new(),
             connector: json!({"id": "none", "name": "none", "type": ".none", "fields": null}),
             settings: CaseSettings { sync_alerts: false },
-            extra: Map::new(),
+            extra: ExtraFields::default(),
         }
     }
 
@@ -142,11 +146,10 @@ impl NewCase {
     }
 
     /// Sets a field this type does not model, such as `category`, `customFields`
-    /// or, with a Platinum license, `assignees`. A modeled field, such as `title`,
-    /// makes the request fail with [`Error::InvalidRequest`].
+    /// or, with a Platinum license, `assignees`. A modeled field, such as `title`
+    /// or `settings`, makes the request fail with [`Error::InvalidRequest`].
     pub fn field(mut self, name: &str, value: impl Serialize) -> Result<Self> {
-        let value = crate::http::to_json(&value)?;
-        self.extra.insert(name.to_owned(), value);
+        self.extra.set(name, value)?;
         Ok(self)
     }
 }

@@ -1,8 +1,7 @@
 use serde::Serialize;
-use serde_json::{Map, Value};
 
 use super::{RiskScore, RuleSchedule, Severity};
-use crate::{Error, Result, exceptions::ListReference};
+use crate::{Error, Result, exceptions::ListReference, http::ExtraFields};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -151,6 +150,8 @@ pub struct QueryRule {
 }
 
 /// The configured fields of a [`QueryRule`], including defaults used on the wire.
+/// `Debug` output names the fields set with [`QueryRule::field`]. Serialize the
+/// rule to read their values.
 #[derive(Clone, Debug, Serialize)]
 #[non_exhaustive]
 pub struct RuleFields {
@@ -179,9 +180,8 @@ pub struct RuleFields {
     pub note: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_signals: Option<std::num::NonZeroU32>,
-    /// Fields set with [`QueryRule::field`].
     #[serde(flatten)]
-    pub extra: Map<String, Value>,
+    extra: ExtraFields,
 }
 
 impl QueryRule {
@@ -226,7 +226,7 @@ impl QueryRule {
                 references: None,
                 note: None,
                 max_signals: None,
-                extra: Map::new(),
+                extra: ExtraFields::default(),
             },
         }
     }
@@ -439,8 +439,7 @@ impl QueryRule {
                 "rule field \"rule_id\" is reserved".into(),
             ));
         }
-        let value = crate::http::to_json(&value)?;
-        self.fields.extra.insert(name.to_owned(), value);
+        self.fields.extra.set(name, value)?;
         Ok(self)
     }
 

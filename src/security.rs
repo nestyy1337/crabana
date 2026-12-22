@@ -263,8 +263,7 @@ impl DetectionRule {
     /// change a few fields, prefer [`Security::patch_rule`], which leaves the
     /// others alone.
     ///
-    /// Fails with [`Error::InvalidRequest`] if `extra` repeats a modeled
-    /// field that has a value.
+    /// Fails with [`Error::InvalidRequest`] if `extra` repeats a modeled field.
     ///
     /// ```no_run
     /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
