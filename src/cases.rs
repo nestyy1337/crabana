@@ -418,7 +418,8 @@ impl<'a> Cases<'a> {
     /// alerts with HTTP 400, so reopen the case first. If the case synchronizes
     /// its alerts, that also reopens them, and from 9.2 on clears their close
     /// reasons. To prevent this, turn `settings.syncAlerts` off in an update of
-    /// its own before the one that reopens the case.
+    /// its own before the one that reopens the case, and on again only after the
+    /// case is closed.
     ///
     /// ```compile_fail,E0308
     /// use crabana::cases::{AlertAttachment, SECURITY_OWNER};
