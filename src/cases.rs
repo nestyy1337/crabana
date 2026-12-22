@@ -19,6 +19,12 @@ use crate::{
 pub const SECURITY_OWNER: &str = "securitySolution";
 
 /// A case returned by Kibana. Use its ID and current version to build a [`CasePatch`].
+///
+/// The two totals are right in the answers of [`Cases::get`] and [`Cases::find`].
+/// Kibana counts differently in the answer to a change: after a comment, an alert
+/// or a file is added, or a comment is edited, `total_comments` counts every
+/// attachment, and after [`Cases::push`] `total_alerts` is zero as well. Read the
+/// case again when the totals matter.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Case {
@@ -484,9 +490,10 @@ impl<'a> Cases<'a> {
     /// Kibana takes the file's type from the extension of `file_name`, and lists
     /// the file without it. It answers HTTP 400 for a name without an extension,
     /// for one longer than 160 characters before the extension, and for types
-    /// other than common images except GIF, archives, plain text, CSV, JSON and
-    /// PDF. Put others, such as `.eml` or `.pcap`, in an archive. By default
-    /// Kibana accepts up to 100 MiB, or 10 MiB for an image.
+    /// other than common images except GIF, plain text, CSV, JSON, PDF and the
+    /// archives `.zip`, `.gz`, `.bz`, `.bz2`, `.7z` and `.tar`. Put others, such
+    /// as `.eml` or `.pcap`, in one of these archives. By default Kibana accepts
+    /// up to 100 MiB, or 10 MiB for an image.
     pub fn attach_file(
         &self,
         case_id: &str,
@@ -513,13 +520,16 @@ impl<'a> Cases<'a> {
     /// case, but takes the incident's fields, such as a Jira issue type, from the
     /// selected one. Select the connector in the case first.
     ///
-    /// If the external system refuses the incident, Kibana answers HTTP 424. After
-    /// any other error, check that system before trying again. Kibana creates the
-    /// incident before it records it in the case. If that last step fails, such
-    /// as on a concurrent change to the case, the next push creates a second one.
+    /// After any error, check the external system before trying again: the
+    /// incident may exist although the push failed, and the next push then
+    /// creates a second one. HTTP 424 means that the connector failed, possibly
+    /// after it created the incident. It adds the comments in a second step,
+    /// which fails if its account may not comment, for example. Other errors can
+    /// mean that Kibana did not record the incident in the case, such as after a
+    /// concurrent change to it.
     ///
-    /// A push also changes the version of each comment it sends for the first
-    /// time. No connector for cases works with a Basic license.
+    /// A push can also change the versions of the comments it sends. No connector
+    /// for cases works with a Basic license.
     pub fn push(&self, case_id: &str, connector_id: &str) -> PushCase<'a> {
         PushCase(
             self.0

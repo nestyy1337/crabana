@@ -828,6 +828,11 @@ async fn security_cases_comments_and_version_conflicts() {
         let metadata = &file["externalReferenceMetadata"]["files"][0];
         assert_eq!(metadata["name"], "evidence");
         assert_eq!(metadata["extension"], "txt");
+        // Only a read counts the comments without the other attachments.
+        let read = cases.get(&case.id).send_json().await?;
+        assert_eq!(with_file.total_comments, attachments.len() as u64);
+        assert!(read.total_comments < with_file.total_comments);
+        assert_eq!(read.total_alerts, with_file.total_alerts);
         cases
             .delete_comment(&case.id, file["id"].as_str().unwrap())
             .send()
