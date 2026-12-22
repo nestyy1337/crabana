@@ -26,7 +26,7 @@ Routes without a named builder are reachable through `Kibana::request`.
 
 ```toml
 [dependencies]
-crabana = "0.1"
+crabana = "0.2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 

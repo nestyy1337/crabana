@@ -4,13 +4,10 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-23
+
 ### Added
 
-- Kibana 8.19.23, 9.0.8, 9.1.10, 9.2.8 and 9.3.8 are supported targets, so the latest patch of 8.19 and of every 9.x minor is tested.
-- `Security::search_alerts` searches a space's detection alerts with Elasticsearch query DSL and returns `AlertSearch`.
-- `exceptions::query` and `exceptions::item_query` build the Elasticsearch query matching what exception items suppress, as Kibana builds it, to preview an exception against existing alerts.
-- `Error::is_conflict` for HTTP 409 responses.
-- Typed `DetectionRule::exceptions_list`, `created_by` and `updated_by`, and `ExceptionItem::created_at`, `created_by`, `updated_at` and `updated_by`.
 - `send_json()` on every endpoint builder with a JSON response, and `Request::send_json::<T>()`, to send and decode in one step.
 - `TransportBuilder::display_error_messages` adds Kibana's error `message`, shortened and on one line, to the `Display` of `Error::Api`. It is off by default.
 - `Error::is_not_found` and `Error::is_forbidden`.
@@ -39,15 +36,10 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 
 ### Changed
 
-- The crate is renamed from `security-client-rs` to `crabana`. Tracing events use the `crabana` target and requests send `User-Agent: crabana/<version>`. `kbn-xsrf` is still `security-client-rs`.
-- Supported targets are Kibana 9.5.5 and 9.4.8, replacing 9.5.4 and 9.4.7. The 9.5.5 bundle is the new coverage baseline.
-- `Security::find_rules` sorts by `created_at`, ascending, unless `sort_field` is set. Unsorted, Kibana pages rules in an unstable order: paging 1846 rules by 100 returned only 1410 distinct rules.
-- The newly typed rule and item fields are no longer in `extra`.
-- `Fleet::find_agent_policies` no longer requests agent counts, because Kibana 8.19 rejects `withAgentCount`. Call `with_agent_count(true)` to populate `AgentPolicy::agents`.
 - `DetectionRule::risk_score` is `u8` instead of `f64`, so a rule read back serializes as Kibana sent it. `DetectionRule::severity` and `Case::severity` are `Severity`, and `Case::status` is `CaseStatus`. `Severity` is ordered and, like `CaseStatus`, has a public `as_str` and `Display`.
 - Docs no longer promise behaviour Kibana 9.5.5 does not have: package-policy updates are not rejected for a stale `version`, `Cases::find_comments` returns user comments only, and `Spaces::update` merges instead of replacing.
 - `RoleDefinition::new` takes `ElasticsearchPrivileges` instead of JSON. Space color and initials are fields rather than entries in `extra`. `Feature::privilege_names` includes minimal and sub-feature privileges.
-- Agent counts and embedded package policies are typed. Package policy inputs are a full array by default, including after creation and replacement. Request keyed, read-only inputs with `get_package_policy(id).simplified()`.
+- Agent counts and embedded package policies are typed. Package policy inputs are a full array by default, including after creation and replacement. `PackagePolicyEdit::inputs` takes `Vec<Value>` instead of `Value`. Request keyed, read-only inputs with `get_package_policy(id).simplified()`.
 - `CasePatch::field` refuses a value in which an object repeats a key. It used to keep the last one.
 - An explicit `QueryRule::exceptions_list(vec![])` sends an empty array instead of omitting the field.
 - `AgentActionStatuses::latest` converts its seconds to the milliseconds Kibana expects. Code that passed milliseconds to work around this must pass seconds.
@@ -60,6 +52,37 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 - Docs for `UnenrollAgent` and `BulkUnenrollAgents` had `force` and `revoke` confused: only `revoke` removes an agent immediately. `AgentActionStatuses::date` covers 24 hours, not everything since.
 - `Fleet::wait_for_agent_policy` rejects a stale revision higher than the target policy has reached. Equal revisions across policies remain indistinguishable in Kibana.
 - `PackagePolicy::edit` sends a policy's own output along. Kibana 8.19 clears an output that is left out, so any edit redirected the integration's data. Once an Enterprise license has ended, Kibana rejects such an edit; the docs of `edit` say how to avoid it.
+
+## 0.1.3 - 2026-12-04
+
+### Changed
+
+- The crate is renamed from `security-client-rs` to `crabana`. Tracing events use the `crabana` target and requests send `User-Agent: crabana/<version>`. `kbn-xsrf` is still `security-client-rs`.
+
+## 0.1.2 - 2026-11-09
+
+### Added
+
+- `Security::search_alerts` searches a space's detection alerts with Elasticsearch query DSL and returns `AlertSearch`.
+- `exceptions::query` and `exceptions::item_query` build the Elasticsearch query matching what exception items suppress, as Kibana builds it, to preview an exception against existing alerts.
+- `Error::is_conflict` for HTTP 409 responses.
+- Typed `DetectionRule::exceptions_list`, `created_by` and `updated_by`, and `ExceptionItem::created_at`, `created_by`, `updated_at` and `updated_by`.
+
+### Changed
+
+- `Security::find_rules` sorts by `created_at`, ascending, unless `sort_field` is set. Unsorted, Kibana pages rules in an unstable order: paging 1846 rules by 100 returned only 1410 distinct rules.
+- The newly typed rule and item fields are no longer in `extra`.
+
+## 0.1.1 - 2026-10-24
+
+### Added
+
+- Kibana 8.19.23, 9.0.8, 9.1.10, 9.2.8 and 9.3.8 are supported targets, so the latest patch of 8.19 and of every 9.x minor is tested.
+
+### Changed
+
+- Supported targets are Kibana 9.5.5 and 9.4.8, replacing 9.5.4 and 9.4.7. The 9.5.5 bundle is the new coverage baseline.
+- `Fleet::find_agent_policies` no longer requests agent counts, because Kibana 8.19 rejects `withAgentCount`. Call `with_agent_count(true)` to populate `AgentPolicy::agents`.
 
 ## 0.1.0 - 2026-10-01
 
