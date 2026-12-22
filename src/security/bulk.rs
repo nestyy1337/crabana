@@ -1,4 +1,6 @@
 //! One action on many rules.
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -23,7 +25,8 @@ pub enum RuleSelection {
     Ids(Vec<String>),
     /// A KQL filter over rule attributes, as for
     /// [`FindRules::filter`](super::FindRules::filter). Kibana fails with HTTP
-    /// 400 above 10,000 matches, or 2,000 for [`RuleOperation::Edit`].
+    /// 400 above 10,000 matches, or 2,000 for [`RuleOperation::Edit`]. Enabling,
+    /// disabling and deleting can fail above 1,000 even if the dry run passes.
     Query(String),
     /// Every rule in the space, including prebuilt ones. The limits of
     /// [`Query`](Self::Query) apply.
@@ -62,7 +65,8 @@ pub enum RuleOperation {
         /// Has no effect unless `include_exceptions` is set.
         include_expired_exceptions: bool,
     },
-    /// Applies the edits in order.
+    /// Applies the edits in order. More than one schedule fails before HTTP,
+    /// because Kibana saves the last one but plans the next run by the first.
     Edit(Vec<RuleEdit>),
     /// Schedules enabled rules to run over a past time range, given as ISO 8601
     /// times. The response does not wait for the runs.
@@ -97,7 +101,15 @@ impl RuleOperation {
                     "include_expired_exceptions": include_expired_exceptions,
                 }),
             ),
-            Self::Edit(edits) => request.field("action", "edit").field("edit", edits),
+            Self::Edit(edits) => {
+                let schedules = edits.iter().filter(|edit| edit.kind == "set_schedule");
+                let request = if schedules.count() > 1 {
+                    request.invalid("a bulk edit can set only one schedule".into())
+                } else {
+                    request
+                };
+                request.field("action", "edit").field("edit", edits)
+            }
             Self::Run { start, end } => request
                 .field("action", "run")
                 .field("run", range(start, end)),
@@ -111,6 +123,9 @@ impl RuleOperation {
 /// One change for [`RuleOperation::Edit`]. Kibana 9.0 does not support the
 /// alert suppression edits.
 ///
+/// `Debug` output omits the value, which can hold credentials, such as those in
+/// the actions of `set_rule_actions`.
+///
 /// ```
 /// use crabana::security::RuleEdit;
 /// use serde_json::{json, to_value};
@@ -122,13 +137,22 @@ impl RuleOperation {
 /// assert_eq!(to_value(fields)?["type"], "add_investigation_fields");
 /// # Ok::<(), serde_json::Error>(())
 /// ```
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, PartialEq, Serialize)]
 pub struct RuleEdit {
     #[serde(rename = "type")]
     kind: String,
     value: Value,
     #[serde(skip_serializing_if = "Option::is_none")]
     overwrite_data_views: Option<bool>,
+}
+
+impl fmt::Debug for RuleEdit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RuleEdit")
+            .field("kind", &self.kind)
+            .field("overwrite_data_views", &self.overwrite_data_views)
+            .finish_non_exhaustive()
+    }
 }
 
 impl RuleEdit {
