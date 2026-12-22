@@ -317,6 +317,19 @@
     "notes": "Typed agent status counts, including version-specific optional categories."
   },
   {
+    "wrapper": "fleet.agent_tags",
+    "method": "GET",
+    "path": "/api/fleet/agents/tags",
+    "operation_id": "get-fleet-agents-tags",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "KQL and inactive filters, which the 8.19 bundle does not document.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "deployment.rs:fleet_agent_bulk_actions_and_diagnostics"
+    }
+  },
+  {
     "wrapper": "fleet.bulk_reassign_agents",
     "method": "POST",
     "path": "/api/fleet/agents/bulk_reassign",
@@ -380,6 +393,19 @@
     "notes": "New name and description."
   },
   {
+    "wrapper": "fleet.create_agent_download_source",
+    "method": "POST",
+    "path": "/api/fleet/agent_download_sources",
+    "operation_id": "post-fleet-agent-download-sources",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Name, host, ID, default flag and proxy; TLS and authentication only as caller-supplied JSON. TLS settings need Kibana 9.1, authentication 9.4.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
+  },
+  {
     "wrapper": "fleet.create_agent_policy",
     "method": "POST",
     "path": "/api/fleet/agent_policies",
@@ -398,6 +424,32 @@
     "notes": "Policy, name and expiration; credential redacted in Debug. Selected response fields only."
   },
   {
+    "wrapper": "fleet.create_fleet_server_host",
+    "method": "POST",
+    "path": "/api/fleet/fleet_server_hosts",
+    "operation_id": "post-fleet-fleet-server-hosts",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Name, addresses, ID, default flag and proxy; TLS settings only as caller-supplied JSON. TLS settings need Kibana 9.1.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
+  },
+  {
+    "wrapper": "fleet.create_output",
+    "method": "POST",
+    "path": "/api/fleet/outputs",
+    "operation_id": "post-fleet-outputs",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Common fields and any other through NewOutput::field; type-specific settings are not checked. Live for Elasticsearch and Kafka outputs.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
+  },
+  {
     "wrapper": "fleet.create_package_policy",
     "method": "POST",
     "path": "/api/fleet/package_policies",
@@ -407,6 +459,32 @@
     "notes": "Optional stable ID, simplified inputs with JSON vars and full response for editing."
   },
   {
+    "wrapper": "fleet.delete_agent",
+    "method": "DELETE",
+    "path": "/api/fleet/agents/{agentId}",
+    "operation_id": "delete-fleet-agents-agentid",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "JSON acknowledgment. The live scenario verifies rejection of an unknown agent only.",
+    "live_evidence": {
+      "outcome": "rejection",
+      "test": "deployment.rs:fleet_agent_bulk_actions_and_diagnostics"
+    }
+  },
+  {
+    "wrapper": "fleet.delete_agent_download_source",
+    "method": "DELETE",
+    "path": "/api/fleet/agent_download_sources/{sourceId}",
+    "operation_id": "delete-fleet-agent-download-sources-sourceid",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "JSON acknowledgment.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
+  },
+  {
     "wrapper": "fleet.delete_agent_policy",
     "method": "POST",
     "path": "/api/fleet/agent_policies/delete",
@@ -414,6 +492,32 @@
     "scope": "Space",
     "contract": "unreviewed",
     "notes": "Policy-ID deletion with optional force; no full contract audit."
+  },
+  {
+    "wrapper": "fleet.delete_fleet_server_host",
+    "method": "DELETE",
+    "path": "/api/fleet/fleet_server_hosts/{itemId}",
+    "operation_id": "delete-fleet-fleet-server-hosts-itemid",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "JSON acknowledgment.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
+  },
+  {
+    "wrapper": "fleet.delete_output",
+    "method": "DELETE",
+    "path": "/api/fleet/outputs/{outputId}",
+    "operation_id": "delete-fleet-outputs-outputid",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "JSON acknowledgment.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
   },
   {
     "wrapper": "fleet.delete_package_policy",
@@ -479,6 +583,19 @@
     "notes": "Page, page size, KQL and sorting; no format or agent-count options."
   },
   {
+    "wrapper": "fleet.find_uninstall_tokens",
+    "method": "GET",
+    "path": "/api/fleet/uninstall_tokens",
+    "operation_id": "get-fleet-uninstall-tokens",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Page, page size and policy ID; the search option is not exposed. Kibana covers at most 10,000 policies, without managed and agentless ones.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
+  },
+  {
     "wrapper": "fleet.get_agent",
     "method": "GET",
     "path": "/api/fleet/agents/{agentId}",
@@ -489,6 +606,19 @@
     "live_evidence": {
       "outcome": "success",
       "test": "deployment.rs:fleet_agent_bulk_actions_and_diagnostics"
+    }
+  },
+  {
+    "wrapper": "fleet.get_agent_download_source",
+    "method": "GET",
+    "path": "/api/fleet/agent_download_sources/{sourceId}",
+    "operation_id": "get-fleet-agent-download-sources-sourceid",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Core fields plus extensible JSON.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
     }
   },
   {
@@ -510,6 +640,32 @@
     "notes": "Runtime item envelope; credential is redacted in Debug. Selected fields only."
   },
   {
+    "wrapper": "fleet.get_fleet_server_host",
+    "method": "GET",
+    "path": "/api/fleet/fleet_server_hosts/{itemId}",
+    "operation_id": "get-fleet-fleet-server-hosts-itemid",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Core fields plus extensible JSON.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
+  },
+  {
+    "wrapper": "fleet.get_output",
+    "method": "GET",
+    "path": "/api/fleet/outputs/{outputId}",
+    "operation_id": "get-fleet-outputs-outputid",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Core fields plus extensible JSON for every output type.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
+  },
+  {
     "wrapper": "fleet.get_package",
     "method": "GET",
     "path": "/api/fleet/epm/packages/{pkgName}/{pkgVersion}",
@@ -528,6 +684,19 @@
     "notes": "Full input array or simplified inputs keyed by name. Individual input values remain JSON."
   },
   {
+    "wrapper": "fleet.get_uninstall_token",
+    "method": "GET",
+    "path": "/api/fleet/uninstall_tokens/{uninstallTokenId}",
+    "operation_id": "get-fleet-uninstall-tokens-uninstalltokenid",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Secret redacted in Debug.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
+  },
+  {
     "wrapper": "fleet.install_package",
     "method": "POST",
     "path": "/api/fleet/epm/packages/{pkgName}/{pkgVersion}",
@@ -535,6 +704,19 @@
     "scope": "Space",
     "contract": "partial",
     "notes": "Force and ignore_constraints options; query options not exposed. JSON asset result."
+  },
+  {
+    "wrapper": "fleet.list_agent_download_sources",
+    "method": "GET",
+    "path": "/api/fleet/agent_download_sources",
+    "operation_id": "get-fleet-agent-download-sources",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Core fields plus extensible JSON; Kibana returns the first 10,000 on one page.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
   },
   {
     "wrapper": "fleet.list_agent_uploads",
@@ -546,13 +728,26 @@
     "notes": "Typed status, action ID and file metadata; Fleet::wait_for_upload polls it until the upload finishes."
   },
   {
+    "wrapper": "fleet.list_fleet_server_hosts",
+    "method": "GET",
+    "path": "/api/fleet/fleet_server_hosts",
+    "operation_id": "get-fleet-fleet-server-hosts",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Core fields plus extensible JSON; Kibana returns the first 10,000 on one page.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
+  },
+  {
     "wrapper": "fleet.list_outputs",
     "method": "GET",
     "path": "/api/fleet/outputs",
     "operation_id": "get-fleet-outputs",
     "scope": "Space",
     "contract": "unreviewed",
-    "notes": "Default output listing as JSON; not output management."
+    "notes": "Default output listing as JSON, decodable as FleetPage<Output>."
   },
   {
     "wrapper": "fleet.list_packages",
@@ -562,6 +757,32 @@
     "scope": "Space",
     "contract": "partial",
     "notes": "Category and prerelease filters; other catalogue options not exposed."
+  },
+  {
+    "wrapper": "fleet.output_health",
+    "method": "GET",
+    "path": "/api/fleet/outputs/{outputId}/health",
+    "operation_id": "get-fleet-outputs-outputid-health",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Typed state, message and time. Live only without reports.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
+  },
+  {
+    "wrapper": "fleet.preview_package_policy_upgrade",
+    "method": "POST",
+    "path": "/api/fleet/package_policies/upgrade/dryrun",
+    "operation_id": "post-fleet-package-policies-upgrade-dryrun",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Typed error flag and JSON policies before and after; agent_diff only in an extensible map. Kibana ignores packageVersion, so it is not exposed.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_policy_and_integration_lifecycle"
+    }
   },
   {
     "wrapper": "fleet.reassign_agent",
@@ -618,6 +839,32 @@
     "notes": "Optional force; JSON result."
   },
   {
+    "wrapper": "fleet.update_agent",
+    "method": "PUT",
+    "path": "/api/fleet/agents/{agentId}",
+    "operation_id": "put-fleet-agents-agentid",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Tags and user-provided metadata.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "deployment.rs:fleet_agent_bulk_actions_and_diagnostics"
+    }
+  },
+  {
+    "wrapper": "fleet.update_agent_download_source",
+    "method": "PUT",
+    "path": "/api/fleet/agent_download_sources/{sourceId}",
+    "operation_id": "put-fleet-agent-download-sources-sourceid",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Sends the whole retrieved source, because Kibana reads an omitted is_default as false.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
+  },
+  {
     "wrapper": "fleet.update_agent_policy",
     "method": "PUT",
     "path": "/api/fleet/agent_policies/{agentPolicyId}",
@@ -625,6 +872,32 @@
     "scope": "Space",
     "contract": "partial",
     "notes": "Retrieved edits bind the policy ID, retain inactivity timeout and support null output clearing; generic bodies reject a supplied ID that differs from the path. Other settings only as caller-supplied JSON. Selecting an output requires Platinum. No optimistic concurrency check."
+  },
+  {
+    "wrapper": "fleet.update_fleet_server_host",
+    "method": "PUT",
+    "path": "/api/fleet/fleet_server_hosts/{itemId}",
+    "operation_id": "put-fleet-fleet-server-hosts-itemid",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Changes to a retrieved host, keeping its proxy, which Kibana clears when omitted, and its stored secrets, which it deletes before 9.5. TLS settings through field.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_outputs_hosts_download_sources_and_uninstall_tokens"
+    }
+  },
+  {
+    "wrapper": "fleet.update_output",
+    "method": "PUT",
+    "path": "/api/fleet/outputs/{outputId}",
+    "operation_id": "put-fleet-outputs-outputid",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Changes to a retrieved output, keeping its name, default flags, proxy and stored secrets, which Kibana resets or deletes when omitted. Any other field through UpdateOutput::field. Live for Elasticsearch outputs, and for Kafka ones with stored secrets.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "deployment.rs:fleet_output_secrets_survive_unrelated_changes"
+    }
   },
   {
     "wrapper": "fleet.update_package_policy",
@@ -646,6 +919,19 @@
     "live_evidence": {
       "outcome": "rejection",
       "test": "deployment.rs:fleet_agent_bulk_actions_and_diagnostics"
+    }
+  },
+  {
+    "wrapper": "fleet.upgrade_package_policies",
+    "method": "POST",
+    "path": "/api/fleet/package_policies/upgrade",
+    "operation_id": "post-fleet-package-policies-upgrade",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Typed ID and success per policy. The live scenario upgrades to the version already in use.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:fleet_policy_and_integration_lifecycle"
     }
   },
   {

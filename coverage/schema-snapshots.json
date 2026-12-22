@@ -126,6 +126,11 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "2ff8e1d3dee70e3aebab45fbf7202eccbeafe9d70f67e0fb0a766ec6cb7d9db6"
       },
+      "fleet.agent_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "c87e404f91b24063b62ec3c24c539a0aba5919c87df7ba1103c42c4f08a5c9ed"
+      },
       "fleet.bulk_reassign_agents": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "079d8dee615040b878e624a4f9fe292034d606fa995e2549020504ec6736706c",
@@ -161,6 +166,11 @@
         "request": "6a21f30766793fc04933f7a34d7537096539daf7b2f537593beda7bf60266e01",
         "responses": "76e573e985a8e2199f9e77b7b13119e97bec2919c39021e4655352d944e85253"
       },
+      "fleet.create_agent_download_source": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "29ab68fec66b4b8819641d20b6df7a77479ceeae10ee74c4bf14f3af6cecbc86",
+        "responses": "78712942b77ee3d23d348e826c6d01a5af345c4707b9dec14c2598a2183fa93c"
+      },
       "fleet.create_agent_policy": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "7d2b80154cb35bf95131f3ddb469c6b951d3fc51b1bafab94d568d6468a2c04c",
@@ -171,15 +181,45 @@
         "request": "637f3f58c7740f6ed53891db410c8453bb316fd026b8320900b08a62efeedaa8",
         "responses": "04830a34f3e6b093f13ce66d45d2b373cba1d317681ac8097c171edfdf891467"
       },
+      "fleet.create_fleet_server_host": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "97d57acabe869ae87d4d58a2aa35e49cad3921c945e119c71a232464eb36ad20",
+        "responses": "a849054fb39c65917e22f0469b0cbc7488b2b88bbb00b5a34fd352bc691350aa"
+      },
+      "fleet.create_output": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "eeabac6ba528d6d2117c7f01efff30c350564818f47e942ec88240b488770d74",
+        "responses": "b7d565adda3245e5f16902080d398cbb98457f0dd978d314ddbb38ad4339384b"
+      },
       "fleet.create_package_policy": {
         "parameters": "b28a8743e5f7a85ba0639cfb5c675aa1fc4ec103bfee48ffaceeadde66ef97dd",
         "request": "6654b0e4e3f071d0e88d45eee129b398c279a08eee8929eba6b41742cb529840",
         "responses": "234a5142fd45cf359c3e06d2c5f8fe007ec724faee2f93554718e912110bfe5e"
       },
+      "fleet.delete_agent": {
+        "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "1e2fd303d9a21b8b2da1f254d92117b3fc4fe2c241808166ac0896ff15163e41"
+      },
+      "fleet.delete_agent_download_source": {
+        "parameters": "333779d70183458c057480a9fe1f14b4cc56c94f33a3187c6ff2942de7bfd102",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "392008f7391def0e6450d093bfa9e4ee202eea59179988a42d22167cecdbe55e"
+      },
       "fleet.delete_agent_policy": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "eb3d1aa0dd959a574b1888ba523684f29cbaa0489129fbd62ef8f99cbdf3bacf",
         "responses": "a1dbe2df9a1b4a317ce9bf2b4f3c247807ad894cf6afec9aeb216a8d624bd929"
+      },
+      "fleet.delete_fleet_server_host": {
+        "parameters": "d9c0537cd50447671e6263193261ead794704ea59c4e641f0da429d28b8db347",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "392008f7391def0e6450d093bfa9e4ee202eea59179988a42d22167cecdbe55e"
+      },
+      "fleet.delete_output": {
+        "parameters": "f580cb276493b55a8b519b4a92868f60438ece23ace7c4d2b7253a697a1f9e60",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "392008f7391def0e6450d093bfa9e4ee202eea59179988a42d22167cecdbe55e"
       },
       "fleet.delete_package_policy": {
         "parameters": "30e2765afde2f15e3cd5fe1ca420ecc62da8ec4b8eabc37070e195a376be4fa2",
@@ -216,10 +256,20 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "c94b341e34be89dc8e7a4da866e679eb2646ae631f66e4e0855aacebd6683773"
       },
+      "fleet.find_uninstall_tokens": {
+        "parameters": "555ac4477190a5b06a90d23813285b25a76716d0f3267884033f2e225dcc83c2",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "c3d0bbf93a21737c5a2c8e655c023f2d612e25d7ffd96a9e6ec5071a63034e0d"
+      },
       "fleet.get_agent": {
         "parameters": "b0b4e265de79e391c44f1a197b9c66f68d167ca694e4df4e44c5a07208fdd968",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "4319b2f4279542d8c0dab554f65b9703ae432eeaf2b23c548da6f305b91e7439"
+      },
+      "fleet.get_agent_download_source": {
+        "parameters": "5bc970a6382d9e4f78dd31f5617a01a617daf2c93556963ef2b488954a6a0cf3",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "c68ae626ca37f33218ee4b1fa050c18126a3ba35d9ea709838b7e6cb31132a55"
       },
       "fleet.get_agent_policy": {
         "parameters": "339a0d7a42e96bc442e0a5e576cd930b203c9969dd8ab997cca3cd99e8563eeb",
@@ -231,6 +281,16 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "32354102885caa5e4ac3cd1dad92822c5f87e79392eaaf9de2dc737e59930622"
       },
+      "fleet.get_fleet_server_host": {
+        "parameters": "791b4cf42d7148ebb44ab2d70e658c751b22ddfe4d23f77f1753b86525dc00e7",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "83fb9a142204116c1d663017bd0656803a7ed9e607da488c5a43082df1ddb1fb"
+      },
+      "fleet.get_output": {
+        "parameters": "984b7c180357ae77f5bf5218c2d6cfe6f48fd7b630cc65295f943e0bc2983788",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "b7d565adda3245e5f16902080d398cbb98457f0dd978d314ddbb38ad4339384b"
+      },
       "fleet.get_package": {
         "parameters": "48d649b2af066ae3272d3a2d6a6c574db496747538dd6a0993e19935c1ecc9e3",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -241,15 +301,30 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "168b3f21d2c3077d58fd7da6a15547df3839e9acac89ee51a32ba81326fb26a8"
       },
+      "fleet.get_uninstall_token": {
+        "parameters": "42d08cd4a441a8de90676b202f37de85d2c33c6b6c6e32b40da751420e503c2f",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "dbed0abf901d7284305c9273ae52e6c445eabc27cdce52a13437265b01947b7a"
+      },
       "fleet.install_package": {
         "parameters": "92f73bdcc5977b9194b5d61c5c10f9805e1ddee6e2e24e0ba3bb34ac569bc105",
         "request": "ca736e30369a7fe31f5baec5e419d7cfee658411628ee0275d0f7f8821b2f932",
         "responses": "b51d0e301ec8f7c6a9512f5f2d81019b239bfc772531e4bc616c6e007c8cb693"
       },
+      "fleet.list_agent_download_sources": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "fc5669e9291262d27282492ad184e38ea4a8d5f9140e3ae2226947eac6a64457"
+      },
       "fleet.list_agent_uploads": {
         "parameters": "7573d7acb1b2d09214db7040ed2b9e3d3504106f5fe265487c529b2ae6f38933",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "060a396f94b1571cb6bc5053a31494b1e7bfe6b1e98ee70c1681f97df8cb221d"
+      },
+      "fleet.list_fleet_server_hosts": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "d35630fbd4d3088aa70cab2b4ad7bbbd6dab8e344e88c6b8b217b16667af0089"
       },
       "fleet.list_outputs": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -260,6 +335,16 @@
         "parameters": "98aaf8c3bb19fe6a456eb4779e450a93a5361996325d710fd4dff5299dd0dec5",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "2ef8146510bcbda0eab9e7397e1a734ad5c96f77df2650a5f1c1d4d5142c86ae"
+      },
+      "fleet.output_health": {
+        "parameters": "984b7c180357ae77f5bf5218c2d6cfe6f48fd7b630cc65295f943e0bc2983788",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "7178cd64e8f335a2cb138a54c603dab6517d0250a0f0cf072106c26acda4e04d"
+      },
+      "fleet.preview_package_policy_upgrade": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "3e7d92a202c3cce5bc8924bdae29da59f0eecfc1feff983098868ef5c674d51a",
+        "responses": "2bb523f068078167ba5c56d2aa64a0b7633f2e41fd6ef751dbe3fa5c7d801fea"
       },
       "fleet.reassign_agent": {
         "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
@@ -291,10 +376,30 @@
         "request": "393f86b37100e3efefaa3ae8012898008753d9818e12299cf54b31604c86d825",
         "responses": "5157e6354ef364d921cb7b491f37f9ed70aaf634bb0790ff443294a1ff9aaeba"
       },
+      "fleet.update_agent": {
+        "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
+        "request": "c80ec67e3f6b0286445e2ee596a79ef51196fca26af5b1aa2d655078295ec66c",
+        "responses": "4319b2f4279542d8c0dab554f65b9703ae432eeaf2b23c548da6f305b91e7439"
+      },
+      "fleet.update_agent_download_source": {
+        "parameters": "333779d70183458c057480a9fe1f14b4cc56c94f33a3187c6ff2942de7bfd102",
+        "request": "60fa51c5e388051d7768182f858306a3b4409dd4515c8ffe1a1b7c76d06ad9d5",
+        "responses": "c68ae626ca37f33218ee4b1fa050c18126a3ba35d9ea709838b7e6cb31132a55"
+      },
       "fleet.update_agent_policy": {
         "parameters": "b9c9b3d4717a6a59469eaf0e0ba7e7a14ed5fe1ac2b81b36021e460d3284d175",
         "request": "d30e3b0d762e74b58f2cc8303f48624e549c13d910348f1bf8f5891240c5f68f",
         "responses": "76e573e985a8e2199f9e77b7b13119e97bec2919c39021e4655352d944e85253"
+      },
+      "fleet.update_fleet_server_host": {
+        "parameters": "d9c0537cd50447671e6263193261ead794704ea59c4e641f0da429d28b8db347",
+        "request": "fd0e0648c9d949552f5ce8e674f5571542b3b4338209edcde3472502c84cec8f",
+        "responses": "83fb9a142204116c1d663017bd0656803a7ed9e607da488c5a43082df1ddb1fb"
+      },
+      "fleet.update_output": {
+        "parameters": "f580cb276493b55a8b519b4a92868f60438ece23ace7c4d2b7253a697a1f9e60",
+        "request": "1fd05ca08fcf0c968cfa60c5cfe1fdbde55b2b2d192de4ad33973cc1cef8ab5f",
+        "responses": "0cb8890130721c71fccfaeb5da79c573552d56af2ce8c99fa6a37ad4ba6dcfe3"
       },
       "fleet.update_package_policy": {
         "parameters": "707eceede92f4c87e95dd748ac3d9f5bd3fb2337da73028caacce991880a003c",
@@ -305,6 +410,11 @@
         "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
         "request": "b047dcd2b0c1455073c8174d3f2c6444e13e5a5d732a8d462bc7bdeed93d51b8",
         "responses": "8c852a592cfd0f7e6c6bb50416e73ef52d7c977ef44b0a90092d71824f85e5bc"
+      },
+      "fleet.upgrade_package_policies": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "ec102c9022b0c214086e82bb5e1e3fa3b2a856cb4758471d64aed84283af1195",
+        "responses": "71a799619daf38a51ff9c126d573dd08a2fa45e5788194e396ab999376a452cc"
       },
       "roles.delete": {
         "parameters": "a5bbe0771c2d38f22a2bd0f1f20e74e3eeccdb1cfdf0475bee6e9e630cccef08",
@@ -646,6 +756,11 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "ffbc6b8e94f2478ceeea1c3a5a76a0b23124899104b13b84bb90b5933fade1d1"
       },
+      "fleet.agent_tags": {
+        "parameters": "365152d146ca6bd9c5aeeeac23950a18fc71f056b26ceee03bb03c4a0ca06810",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "578e580ae58e7b8ddd20f250b5b41172a6ef00a6bdde20aa8b056f7b052a0fb3"
+      },
       "fleet.bulk_reassign_agents": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "eb2b0d0bbdeaee3515ae60ae5822a432123511c32b6811899880cb5e2e90fb3b",
@@ -681,6 +796,11 @@
         "request": "9cabfd57c4fec32826f644c5bebddbc71cfae8b13d0485b4d6876fb367d092c4",
         "responses": "202e5820558b1b959b28b88b9b90aad59d5c56bb614eba9d3ceed73a82b663a9"
       },
+      "fleet.create_agent_download_source": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "ebf3e8df78b2ac49c372a0d2eb340c3f123734486f2ad3762a41e690f99b72eb",
+        "responses": "a1a65f2a421fc45914404cc2599f8b5929c6d3df6588ce062b3464f864afaa2d"
+      },
       "fleet.create_agent_policy": {
         "parameters": "f36a06b3feb4280940b605f79d8a9ef2f38f8919a779b51efada55b4845753eb",
         "request": "902fbba93d42d952e1194154aadf6f5e851d1c250af321f14dc7bb0cce01c2a2",
@@ -691,15 +811,45 @@
         "request": "acef06ac434e846512bdd912c8a96ce69b983cd4967e863cd88e0fa535de8e28",
         "responses": "dfc035dc90b796f54cebe8489b2f38d71ee5a6270b58df6f187282d978f54822"
       },
+      "fleet.create_fleet_server_host": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "02bd0b2e8ea99512debc916f61b63132a0a5bbc8976f1eb8a77420201c55e3a2",
+        "responses": "f53c5e7748c8446627b3c2c9bca5ac9d2dcfc0ca6340445fdf95abbcd0b06745"
+      },
+      "fleet.create_output": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "9a1175081f2e909bf3d036553da44333630a67a91dc5731c45fe544951220c1d",
+        "responses": "d7270cb89b3f4a3d0bbd46ef3c4f768745ed1fbc9148011e9c1828d37293f9aa"
+      },
       "fleet.create_package_policy": {
         "parameters": "b28a8743e5f7a85ba0639cfb5c675aa1fc4ec103bfee48ffaceeadde66ef97dd",
         "request": "8478c2e21b5ce7499720bdb396b81b674e89f913a2adfa29447ad04621d99f8a",
         "responses": "76b6450d26db9c35ed8cf28cad4feabba0f4e8320eb845187e7017681898e016"
       },
+      "fleet.delete_agent": {
+        "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "292fcf432ae0089b4a797eb169925658eadeddb2f4995e2d5134e21886578aea"
+      },
+      "fleet.delete_agent_download_source": {
+        "parameters": "333779d70183458c057480a9fe1f14b4cc56c94f33a3187c6ff2942de7bfd102",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "3251dcbe04a26f8cf35acabb472c0edea727bae41818f51ff5dad0b6b474be4f"
+      },
       "fleet.delete_agent_policy": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "440cbf482a90d840b3d3c6cf219f2f479fb86de70289db752cd0e11abd937b69",
         "responses": "7eac05e7007858f9007c2c7d1c49f3b26e563ef781818332c8d6625c3e921f2f"
+      },
+      "fleet.delete_fleet_server_host": {
+        "parameters": "d9c0537cd50447671e6263193261ead794704ea59c4e641f0da429d28b8db347",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "3251dcbe04a26f8cf35acabb472c0edea727bae41818f51ff5dad0b6b474be4f"
+      },
+      "fleet.delete_output": {
+        "parameters": "f580cb276493b55a8b519b4a92868f60438ece23ace7c4d2b7253a697a1f9e60",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "fdc28b8b40c0dc1e3e45c95e6a68625c2af7c5b50e4743d73dedbd26c0f3c795"
       },
       "fleet.delete_package_policy": {
         "parameters": "7b3ff4d9102baf8bf0b7e8ab59ecca3caa06a146eba55244f279b6bf0b32a5f6",
@@ -736,10 +886,20 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "1dbdea4d7f15719be8c902cd305a2b56883c541871ef8de6118871e8a0deaa7e"
       },
+      "fleet.find_uninstall_tokens": {
+        "parameters": "a8696296f95fd432d6152c189995d40dd62866f90fcedee53ff29f30b8f292c1",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "fd6e903660c14a17847415e6a32481ed55e8adbbb3c5e642452fee2dbbda25b7"
+      },
       "fleet.get_agent": {
         "parameters": "ab672a2e8c28bb03648a534037c3b24fdbfa81a5b8fa229292aef8f336e1673e",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "7a77ac132a7e60069aecee5ad745782c862cb38b2ee927d127fa33a5fbed93fc"
+      },
+      "fleet.get_agent_download_source": {
+        "parameters": "5bc970a6382d9e4f78dd31f5617a01a617daf2c93556963ef2b488954a6a0cf3",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "a1a65f2a421fc45914404cc2599f8b5929c6d3df6588ce062b3464f864afaa2d"
       },
       "fleet.get_agent_policy": {
         "parameters": "339a0d7a42e96bc442e0a5e576cd930b203c9969dd8ab997cca3cd99e8563eeb",
@@ -751,6 +911,16 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "fb84893b960a32a2be4ed734d6e79c1458d1bc4dac4d05d8a97f9e0d14e53fe6"
       },
+      "fleet.get_fleet_server_host": {
+        "parameters": "791b4cf42d7148ebb44ab2d70e658c751b22ddfe4d23f77f1753b86525dc00e7",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "f53c5e7748c8446627b3c2c9bca5ac9d2dcfc0ca6340445fdf95abbcd0b06745"
+      },
+      "fleet.get_output": {
+        "parameters": "984b7c180357ae77f5bf5218c2d6cfe6f48fd7b630cc65295f943e0bc2983788",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "d7270cb89b3f4a3d0bbd46ef3c4f768745ed1fbc9148011e9c1828d37293f9aa"
+      },
       "fleet.get_package": {
         "parameters": "744a64ff550b9d844dc78301dd50e1fb66c8dd136f792be112c01a9a2d37a572",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -761,15 +931,30 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "e65b13a8a013439620142c989172482871c2ec59114bc12ef0993db93955ce44"
       },
+      "fleet.get_uninstall_token": {
+        "parameters": "42d08cd4a441a8de90676b202f37de85d2c33c6b6c6e32b40da751420e503c2f",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "08d71cc6c0e9e6b2fc3d477e092016af3a16cab86b76cc894296f80af7790707"
+      },
       "fleet.install_package": {
         "parameters": "c318b17521297d282c41bf4ef2f03379307c67ead0bad6e6ae72e6123a986eb8",
         "request": "08a49297bd96c803c2c6a0f7143064e985eba39f1f2c26258b264ee9d0f7ca48",
         "responses": "a35d50e3bec5de98ed8528cb35b817385a0fa1800eccc00b33ed93c5653f278e"
       },
+      "fleet.list_agent_download_sources": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "673d50affeb67f517abfa9cfbfb4bd053778b1f0657ece1e1d68fd94bafd2b55"
+      },
       "fleet.list_agent_uploads": {
         "parameters": "7573d7acb1b2d09214db7040ed2b9e3d3504106f5fe265487c529b2ae6f38933",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "d6d172400b792c534fc292c2534b8e631588a81e9789ad96fb0329679cbd0249"
+      },
+      "fleet.list_fleet_server_hosts": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "2aff7773200ef8dfc5b042d54687370b1ac2390d9d04908788e3c21ea9bb0a58"
       },
       "fleet.list_outputs": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -780,6 +965,16 @@
         "parameters": "8271656e647f9bae4a3c858ab37e2667b7933bd28d9871198fcaf4e0441887da",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "3ded62ddb9c44733550cef1370d5f4c71acbbc73b358d5745638679f1de91025"
+      },
+      "fleet.output_health": {
+        "parameters": "984b7c180357ae77f5bf5218c2d6cfe6f48fd7b630cc65295f943e0bc2983788",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "d47a7eaf05536911a3783f290f2f0acbee202ccd89cf924222677ca664e9ffd0"
+      },
+      "fleet.preview_package_policy_upgrade": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "d3458ffc2ab9cda1981183d7df8eddbd9712bb59f054d7e6d26d127210d310c0",
+        "responses": "939f5753896ea684fdacfb58cd331ec2e685f6c4fd1e7b3d52f0ac3b869986c6"
       },
       "fleet.reassign_agent": {
         "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
@@ -811,10 +1006,30 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "78963604b279c757365b5aa20ff6a6c74ef693356084a28f2f02fa4af1cd2f6e"
       },
+      "fleet.update_agent": {
+        "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
+        "request": "afd70c82e94b85b0c2a21642d40b0e50cb509d204a171de44b531304040580f9",
+        "responses": "7a77ac132a7e60069aecee5ad745782c862cb38b2ee927d127fa33a5fbed93fc"
+      },
+      "fleet.update_agent_download_source": {
+        "parameters": "333779d70183458c057480a9fe1f14b4cc56c94f33a3187c6ff2942de7bfd102",
+        "request": "ebf3e8df78b2ac49c372a0d2eb340c3f123734486f2ad3762a41e690f99b72eb",
+        "responses": "a1a65f2a421fc45914404cc2599f8b5929c6d3df6588ce062b3464f864afaa2d"
+      },
       "fleet.update_agent_policy": {
         "parameters": "b9c9b3d4717a6a59469eaf0e0ba7e7a14ed5fe1ac2b81b36021e460d3284d175",
         "request": "902fbba93d42d952e1194154aadf6f5e851d1c250af321f14dc7bb0cce01c2a2",
         "responses": "202e5820558b1b959b28b88b9b90aad59d5c56bb614eba9d3ceed73a82b663a9"
+      },
+      "fleet.update_fleet_server_host": {
+        "parameters": "d9c0537cd50447671e6263193261ead794704ea59c4e641f0da429d28b8db347",
+        "request": "4305d7e45001fb98b18920f97dcc6038ba820be14d1d4a841056317b8ede32b3",
+        "responses": "f53c5e7748c8446627b3c2c9bca5ac9d2dcfc0ca6340445fdf95abbcd0b06745"
+      },
+      "fleet.update_output": {
+        "parameters": "f580cb276493b55a8b519b4a92868f60438ece23ace7c4d2b7253a697a1f9e60",
+        "request": "4af01f6c11aa88281751a328dd7f0db348cd708280de245a59ecf6f08561ef81",
+        "responses": "d7270cb89b3f4a3d0bbd46ef3c4f768745ed1fbc9148011e9c1828d37293f9aa"
       },
       "fleet.update_package_policy": {
         "parameters": "707eceede92f4c87e95dd748ac3d9f5bd3fb2337da73028caacce991880a003c",
@@ -825,6 +1040,11 @@
         "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
         "request": "67d9b070449831e21bf32c01d9facdbbcc76872704cfc688eed981228640cf7a",
         "responses": "947dfc23de962c05b3e055657306b5dc4e7ffe6e674c3d6344a70e8a48573f93"
+      },
+      "fleet.upgrade_package_policies": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "14ab17d068ca0f835d053de0898d849ae565e1dcc743b9a5dec5b52aaa56deab",
+        "responses": "36af30c58ed4c90ba8dd551f877a6e1511ba0d32fd92b8b41626de32ce852dd0"
       },
       "roles.delete": {
         "parameters": "a5bbe0771c2d38f22a2bd0f1f20e74e3eeccdb1cfdf0475bee6e9e630cccef08",
@@ -1166,6 +1386,11 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "87d3a38b77180375a634a38a234eb657517c457df6212cd786276983b66269cc"
       },
+      "fleet.agent_tags": {
+        "parameters": "365152d146ca6bd9c5aeeeac23950a18fc71f056b26ceee03bb03c4a0ca06810",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "3b02bf76221c344168d44ed2b043806acd9d241dbe0e8f15adfddc9d96bde434"
+      },
       "fleet.bulk_reassign_agents": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "e887fa7973a9b4781dc29ea0d0b0aae7547ffaa93a419746f8f431b79e036d72",
@@ -1201,6 +1426,11 @@
         "request": "9cabfd57c4fec32826f644c5bebddbc71cfae8b13d0485b4d6876fb367d092c4",
         "responses": "2e28eecb62b3a29fd4e9d2ccac3fbebfbe2565220c5e651744353dd63f035656"
       },
+      "fleet.create_agent_download_source": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "949ef8ee3396e43a46b303d61f7d0c45fcbaa8febfe47f59e82cd71c88eeb7bc",
+        "responses": "882cd7c3c65929584096459be27de514b1f9da05761b2e9847b7ea7bc319434c"
+      },
       "fleet.create_agent_policy": {
         "parameters": "f36a06b3feb4280940b605f79d8a9ef2f38f8919a779b51efada55b4845753eb",
         "request": "a94f7981ee2bb7a184e3bc8220f3c6a75d58818111c0861b46af3be86f29cbc6",
@@ -1211,15 +1441,45 @@
         "request": "acef06ac434e846512bdd912c8a96ce69b983cd4967e863cd88e0fa535de8e28",
         "responses": "8fbedbca9f6c266ebb824090d8f4ddd82ae29f98e53de05dac266779803e992f"
       },
+      "fleet.create_fleet_server_host": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "bbefe6af289e5994f9cbb5222ae9dbd6d9eb76873f5b99dd39f6e68a13717f65",
+        "responses": "1c5d234b5a4133e92ea01fb5ae830d9e81044d57c6c324f3eea44134c9ac6cb9"
+      },
+      "fleet.create_output": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "006755834a8807766b51e887d50677d0364fefeed7f8e5c3bc9b8d1474e05e53",
+        "responses": "23ef73386ed4d422c0b942f79316adc76c8f696c812d62380fb6872d9d8e0bf1"
+      },
       "fleet.create_package_policy": {
         "parameters": "b28a8743e5f7a85ba0639cfb5c675aa1fc4ec103bfee48ffaceeadde66ef97dd",
         "request": "c09501ff1ef4382fcad21b7ae7018c493d0aaea2721e8798e5efe8af41de8de6",
         "responses": "adb6cae3a9037ed03edfbe4091af4b4636444ab0f2c8a0d68bb276b40b24c688"
       },
+      "fleet.delete_agent": {
+        "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "67b23ce439132d7f49b17186ee6db692f730b31c86460c6f25ca322f0d614598"
+      },
+      "fleet.delete_agent_download_source": {
+        "parameters": "333779d70183458c057480a9fe1f14b4cc56c94f33a3187c6ff2942de7bfd102",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "df58282ad3aa49fe1a5b15fdb2d267979c753d4065035d628ab5700571702e69"
+      },
       "fleet.delete_agent_policy": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "440cbf482a90d840b3d3c6cf219f2f479fb86de70289db752cd0e11abd937b69",
         "responses": "40dbf7786e848753bf131784e4db328149e97ef9e4958b6f6fd83e093bfa6ae8"
+      },
+      "fleet.delete_fleet_server_host": {
+        "parameters": "d9c0537cd50447671e6263193261ead794704ea59c4e641f0da429d28b8db347",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "df58282ad3aa49fe1a5b15fdb2d267979c753d4065035d628ab5700571702e69"
+      },
+      "fleet.delete_output": {
+        "parameters": "f580cb276493b55a8b519b4a92868f60438ece23ace7c4d2b7253a697a1f9e60",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "33afeaf9de5d62d69645bc2e1f560a9301372dc7b2ba2430d979175092e15d23"
       },
       "fleet.delete_package_policy": {
         "parameters": "7b3ff4d9102baf8bf0b7e8ab59ecca3caa06a146eba55244f279b6bf0b32a5f6",
@@ -1256,10 +1516,20 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "fa8125321932c016b402cd46ae3f6b145b0f84dfd1b42ba9ec46af11e5e6addb"
       },
+      "fleet.find_uninstall_tokens": {
+        "parameters": "a8696296f95fd432d6152c189995d40dd62866f90fcedee53ff29f30b8f292c1",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "0233eda57bca32697290d3baf3f2bbd9a62018ee97637afa80c88dff1f9938eb"
+      },
       "fleet.get_agent": {
         "parameters": "ab672a2e8c28bb03648a534037c3b24fdbfa81a5b8fa229292aef8f336e1673e",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "a605cddddde0592dc11068bd3d029c31c130834f99013b3341b1b26df86d455c"
+      },
+      "fleet.get_agent_download_source": {
+        "parameters": "5bc970a6382d9e4f78dd31f5617a01a617daf2c93556963ef2b488954a6a0cf3",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "882cd7c3c65929584096459be27de514b1f9da05761b2e9847b7ea7bc319434c"
       },
       "fleet.get_agent_policy": {
         "parameters": "339a0d7a42e96bc442e0a5e576cd930b203c9969dd8ab997cca3cd99e8563eeb",
@@ -1271,6 +1541,16 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "9522575d96d761d9b4a70bcbee0d56dbb4d543d48627f6dfaf40d421a2e4ecc0"
       },
+      "fleet.get_fleet_server_host": {
+        "parameters": "791b4cf42d7148ebb44ab2d70e658c751b22ddfe4d23f77f1753b86525dc00e7",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "1c5d234b5a4133e92ea01fb5ae830d9e81044d57c6c324f3eea44134c9ac6cb9"
+      },
+      "fleet.get_output": {
+        "parameters": "984b7c180357ae77f5bf5218c2d6cfe6f48fd7b630cc65295f943e0bc2983788",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "23ef73386ed4d422c0b942f79316adc76c8f696c812d62380fb6872d9d8e0bf1"
+      },
       "fleet.get_package": {
         "parameters": "744a64ff550b9d844dc78301dd50e1fb66c8dd136f792be112c01a9a2d37a572",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -1281,15 +1561,30 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "348a713b735d41619608b98f911ff5d567267e67db1c2a541bb332a97743527d"
       },
+      "fleet.get_uninstall_token": {
+        "parameters": "42d08cd4a441a8de90676b202f37de85d2c33c6b6c6e32b40da751420e503c2f",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "c49d2822d1e32cf0002ec858d7eea6d4641c3c6313047de43160358c971f2a1a"
+      },
       "fleet.install_package": {
         "parameters": "c318b17521297d282c41bf4ef2f03379307c67ead0bad6e6ae72e6123a986eb8",
         "request": "08a49297bd96c803c2c6a0f7143064e985eba39f1f2c26258b264ee9d0f7ca48",
         "responses": "c062c6e4256e38a3d3a5e69587dafe4ffc9ca915e94bf350f428c5be35265d36"
       },
+      "fleet.list_agent_download_sources": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "deedb4b18ef6a53bc0b67f43ec071d9e744b3a635a46115b5a3a78cc02b8e66f"
+      },
       "fleet.list_agent_uploads": {
         "parameters": "7573d7acb1b2d09214db7040ed2b9e3d3504106f5fe265487c529b2ae6f38933",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "4378f2d145c683721d0f11e1856c61d7dbef86a3d671e54dc2fbe76ee2c35449"
+      },
+      "fleet.list_fleet_server_hosts": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "17ad71a92293558f6e8cbda242b6ee830cc8553d099a5ec58a775a069cb991ec"
       },
       "fleet.list_outputs": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -1300,6 +1595,16 @@
         "parameters": "b352a8e834493b91c10fbe23ec7b08112f4745c2a3bfb01fffc274358679d410",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "97795d6411e086aa69a89da2f1f4e9f2200c1159887e86395d681518bb0af362"
+      },
+      "fleet.output_health": {
+        "parameters": "984b7c180357ae77f5bf5218c2d6cfe6f48fd7b630cc65295f943e0bc2983788",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "44310140ed089d8aadca2931b3a4e39f8e33a418a134c7c17d2769f755bc1fd3"
+      },
+      "fleet.preview_package_policy_upgrade": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "db7515cc72939b164a8b4ec8aa1dc259b035416a6092cdb5c3d90b94d6865e47",
+        "responses": "1fa0ae755dd930af949cd91efe1cff1b6b7b7c82e7144c0b20c4c348d76e605f"
       },
       "fleet.reassign_agent": {
         "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
@@ -1331,10 +1636,30 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "cb63a69adab2b4583a9f1e9a6ffffe4e34863a09260612b6ac7cd459ccf18c31"
       },
+      "fleet.update_agent": {
+        "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
+        "request": "b98560e8b08f46d1e982ad451a46ad060521211a3febde56d164a96fe9f31897",
+        "responses": "a605cddddde0592dc11068bd3d029c31c130834f99013b3341b1b26df86d455c"
+      },
+      "fleet.update_agent_download_source": {
+        "parameters": "333779d70183458c057480a9fe1f14b4cc56c94f33a3187c6ff2942de7bfd102",
+        "request": "949ef8ee3396e43a46b303d61f7d0c45fcbaa8febfe47f59e82cd71c88eeb7bc",
+        "responses": "882cd7c3c65929584096459be27de514b1f9da05761b2e9847b7ea7bc319434c"
+      },
       "fleet.update_agent_policy": {
         "parameters": "b9c9b3d4717a6a59469eaf0e0ba7e7a14ed5fe1ac2b81b36021e460d3284d175",
         "request": "cc65fe1ed9f729206ccc5643d6bed38d14d417fa2199022c7c31a64bb0ecb238",
         "responses": "2e28eecb62b3a29fd4e9d2ccac3fbebfbe2565220c5e651744353dd63f035656"
+      },
+      "fleet.update_fleet_server_host": {
+        "parameters": "d9c0537cd50447671e6263193261ead794704ea59c4e641f0da429d28b8db347",
+        "request": "6562404c1030d3f516bc7c9370011e2a884e08bb99c30ed66482f3dca912a8cb",
+        "responses": "1c5d234b5a4133e92ea01fb5ae830d9e81044d57c6c324f3eea44134c9ac6cb9"
+      },
+      "fleet.update_output": {
+        "parameters": "f580cb276493b55a8b519b4a92868f60438ece23ace7c4d2b7253a697a1f9e60",
+        "request": "270b3770c63c33f48b84a9877bf30631d17fa02a7acb22e0d2b1fb175742a40c",
+        "responses": "23ef73386ed4d422c0b942f79316adc76c8f696c812d62380fb6872d9d8e0bf1"
       },
       "fleet.update_package_policy": {
         "parameters": "707eceede92f4c87e95dd748ac3d9f5bd3fb2337da73028caacce991880a003c",
@@ -1345,6 +1670,11 @@
         "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
         "request": "67d9b070449831e21bf32c01d9facdbbcc76872704cfc688eed981228640cf7a",
         "responses": "11888f27b2136940a68efedd77384cee7da5d5bd30eebac81b413607632fc1a6"
+      },
+      "fleet.upgrade_package_policies": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "223d89a805ad4cc007e50d033aa5485f9c4125f5fe45c81cd01e8c069bb02955",
+        "responses": "0239a40f100d9403e9a89030246bc83481c11198baa14ec284cce983d15f9679"
       },
       "roles.delete": {
         "parameters": "a5bbe0771c2d38f22a2bd0f1f20e74e3eeccdb1cfdf0475bee6e9e630cccef08",
@@ -1686,6 +2016,11 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "87d3a38b77180375a634a38a234eb657517c457df6212cd786276983b66269cc"
       },
+      "fleet.agent_tags": {
+        "parameters": "365152d146ca6bd9c5aeeeac23950a18fc71f056b26ceee03bb03c4a0ca06810",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "3b02bf76221c344168d44ed2b043806acd9d241dbe0e8f15adfddc9d96bde434"
+      },
       "fleet.bulk_reassign_agents": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "e887fa7973a9b4781dc29ea0d0b0aae7547ffaa93a419746f8f431b79e036d72",
@@ -1721,6 +2056,11 @@
         "request": "9cabfd57c4fec32826f644c5bebddbc71cfae8b13d0485b4d6876fb367d092c4",
         "responses": "ec5b1151d3804621cb831cdaf35e39f3de71cb82b2b1d79f3f729f16694bccb0"
       },
+      "fleet.create_agent_download_source": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "949ef8ee3396e43a46b303d61f7d0c45fcbaa8febfe47f59e82cd71c88eeb7bc",
+        "responses": "882cd7c3c65929584096459be27de514b1f9da05761b2e9847b7ea7bc319434c"
+      },
       "fleet.create_agent_policy": {
         "parameters": "f36a06b3feb4280940b605f79d8a9ef2f38f8919a779b51efada55b4845753eb",
         "request": "a94f7981ee2bb7a184e3bc8220f3c6a75d58818111c0861b46af3be86f29cbc6",
@@ -1731,15 +2071,45 @@
         "request": "acef06ac434e846512bdd912c8a96ce69b983cd4967e863cd88e0fa535de8e28",
         "responses": "8fbedbca9f6c266ebb824090d8f4ddd82ae29f98e53de05dac266779803e992f"
       },
+      "fleet.create_fleet_server_host": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "bbefe6af289e5994f9cbb5222ae9dbd6d9eb76873f5b99dd39f6e68a13717f65",
+        "responses": "1c5d234b5a4133e92ea01fb5ae830d9e81044d57c6c324f3eea44134c9ac6cb9"
+      },
+      "fleet.create_output": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "e509bb240de78d72c4c23f011b7dc3bbed3f91c89265a35af260adf30c496e18",
+        "responses": "53496a403b4287cf9a614d2384f3a3d1b7ef1227094119e64549d3c9b882eb82"
+      },
       "fleet.create_package_policy": {
         "parameters": "b28a8743e5f7a85ba0639cfb5c675aa1fc4ec103bfee48ffaceeadde66ef97dd",
         "request": "942c32d13235c001f9b2dba2fadcf5dbaddce0c4a6d220920eb23de62fe3ed86",
         "responses": "feb5fd52236d7248034562ad286ff525e27e119608971e0c8b9f6946e3f61e6c"
       },
+      "fleet.delete_agent": {
+        "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "67b23ce439132d7f49b17186ee6db692f730b31c86460c6f25ca322f0d614598"
+      },
+      "fleet.delete_agent_download_source": {
+        "parameters": "333779d70183458c057480a9fe1f14b4cc56c94f33a3187c6ff2942de7bfd102",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "df58282ad3aa49fe1a5b15fdb2d267979c753d4065035d628ab5700571702e69"
+      },
       "fleet.delete_agent_policy": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "440cbf482a90d840b3d3c6cf219f2f479fb86de70289db752cd0e11abd937b69",
         "responses": "40dbf7786e848753bf131784e4db328149e97ef9e4958b6f6fd83e093bfa6ae8"
+      },
+      "fleet.delete_fleet_server_host": {
+        "parameters": "d9c0537cd50447671e6263193261ead794704ea59c4e641f0da429d28b8db347",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "df58282ad3aa49fe1a5b15fdb2d267979c753d4065035d628ab5700571702e69"
+      },
+      "fleet.delete_output": {
+        "parameters": "f580cb276493b55a8b519b4a92868f60438ece23ace7c4d2b7253a697a1f9e60",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "33afeaf9de5d62d69645bc2e1f560a9301372dc7b2ba2430d979175092e15d23"
       },
       "fleet.delete_package_policy": {
         "parameters": "7b3ff4d9102baf8bf0b7e8ab59ecca3caa06a146eba55244f279b6bf0b32a5f6",
@@ -1776,10 +2146,20 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "9b2a5885b6e62de53f7166076ea4fb85b47b0c54cac22f2cbaffc9df437c1ab6"
       },
+      "fleet.find_uninstall_tokens": {
+        "parameters": "a8696296f95fd432d6152c189995d40dd62866f90fcedee53ff29f30b8f292c1",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "0233eda57bca32697290d3baf3f2bbd9a62018ee97637afa80c88dff1f9938eb"
+      },
       "fleet.get_agent": {
         "parameters": "ab672a2e8c28bb03648a534037c3b24fdbfa81a5b8fa229292aef8f336e1673e",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "6a0cf51f66f317b738eb9395882a67dbf512699ece88d837758b2f9dd997419f"
+      },
+      "fleet.get_agent_download_source": {
+        "parameters": "5bc970a6382d9e4f78dd31f5617a01a617daf2c93556963ef2b488954a6a0cf3",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "882cd7c3c65929584096459be27de514b1f9da05761b2e9847b7ea7bc319434c"
       },
       "fleet.get_agent_policy": {
         "parameters": "339a0d7a42e96bc442e0a5e576cd930b203c9969dd8ab997cca3cd99e8563eeb",
@@ -1791,6 +2171,16 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "9522575d96d761d9b4a70bcbee0d56dbb4d543d48627f6dfaf40d421a2e4ecc0"
       },
+      "fleet.get_fleet_server_host": {
+        "parameters": "791b4cf42d7148ebb44ab2d70e658c751b22ddfe4d23f77f1753b86525dc00e7",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "1c5d234b5a4133e92ea01fb5ae830d9e81044d57c6c324f3eea44134c9ac6cb9"
+      },
+      "fleet.get_output": {
+        "parameters": "984b7c180357ae77f5bf5218c2d6cfe6f48fd7b630cc65295f943e0bc2983788",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "53496a403b4287cf9a614d2384f3a3d1b7ef1227094119e64549d3c9b882eb82"
+      },
       "fleet.get_package": {
         "parameters": "744a64ff550b9d844dc78301dd50e1fb66c8dd136f792be112c01a9a2d37a572",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -1801,15 +2191,30 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "e0ff86c73c80b385eed26d1b6308bc65bd40c960a7164fccff2e0c0b3ab33e20"
       },
+      "fleet.get_uninstall_token": {
+        "parameters": "42d08cd4a441a8de90676b202f37de85d2c33c6b6c6e32b40da751420e503c2f",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "c49d2822d1e32cf0002ec858d7eea6d4641c3c6313047de43160358c971f2a1a"
+      },
       "fleet.install_package": {
         "parameters": "c318b17521297d282c41bf4ef2f03379307c67ead0bad6e6ae72e6123a986eb8",
         "request": "08a49297bd96c803c2c6a0f7143064e985eba39f1f2c26258b264ee9d0f7ca48",
         "responses": "38c8c2b0843d0f6e792a6c834c106eb55e43caa511121380951317de4747a71d"
       },
+      "fleet.list_agent_download_sources": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "deedb4b18ef6a53bc0b67f43ec071d9e744b3a635a46115b5a3a78cc02b8e66f"
+      },
       "fleet.list_agent_uploads": {
         "parameters": "7573d7acb1b2d09214db7040ed2b9e3d3504106f5fe265487c529b2ae6f38933",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "7e8300abfe30b48574f35a17f827fce66ac3734e069d262e86e46a897523f9e0"
+      },
+      "fleet.list_fleet_server_hosts": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "17ad71a92293558f6e8cbda242b6ee830cc8553d099a5ec58a775a069cb991ec"
       },
       "fleet.list_outputs": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -1820,6 +2225,16 @@
         "parameters": "b352a8e834493b91c10fbe23ec7b08112f4745c2a3bfb01fffc274358679d410",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "3151df24cf26523891b5012614a6fd572d4791469b02127de9c725482c977b7d"
+      },
+      "fleet.output_health": {
+        "parameters": "984b7c180357ae77f5bf5218c2d6cfe6f48fd7b630cc65295f943e0bc2983788",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "44310140ed089d8aadca2931b3a4e39f8e33a418a134c7c17d2769f755bc1fd3"
+      },
+      "fleet.preview_package_policy_upgrade": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "db7515cc72939b164a8b4ec8aa1dc259b035416a6092cdb5c3d90b94d6865e47",
+        "responses": "bbb4b3ab7dff86c9ac2503fa7fa753a039e2cda0a5db4ccf69efb5f22bea9f8f"
       },
       "fleet.reassign_agent": {
         "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
@@ -1851,10 +2266,30 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "61aecef631377d6c5608bc44a1e7f81835afea906afec9850da1295a382bf476"
       },
+      "fleet.update_agent": {
+        "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
+        "request": "b98560e8b08f46d1e982ad451a46ad060521211a3febde56d164a96fe9f31897",
+        "responses": "6a0cf51f66f317b738eb9395882a67dbf512699ece88d837758b2f9dd997419f"
+      },
+      "fleet.update_agent_download_source": {
+        "parameters": "333779d70183458c057480a9fe1f14b4cc56c94f33a3187c6ff2942de7bfd102",
+        "request": "949ef8ee3396e43a46b303d61f7d0c45fcbaa8febfe47f59e82cd71c88eeb7bc",
+        "responses": "882cd7c3c65929584096459be27de514b1f9da05761b2e9847b7ea7bc319434c"
+      },
       "fleet.update_agent_policy": {
         "parameters": "b9c9b3d4717a6a59469eaf0e0ba7e7a14ed5fe1ac2b81b36021e460d3284d175",
         "request": "cc65fe1ed9f729206ccc5643d6bed38d14d417fa2199022c7c31a64bb0ecb238",
         "responses": "ec5b1151d3804621cb831cdaf35e39f3de71cb82b2b1d79f3f729f16694bccb0"
+      },
+      "fleet.update_fleet_server_host": {
+        "parameters": "d9c0537cd50447671e6263193261ead794704ea59c4e641f0da429d28b8db347",
+        "request": "6562404c1030d3f516bc7c9370011e2a884e08bb99c30ed66482f3dca912a8cb",
+        "responses": "1c5d234b5a4133e92ea01fb5ae830d9e81044d57c6c324f3eea44134c9ac6cb9"
+      },
+      "fleet.update_output": {
+        "parameters": "f580cb276493b55a8b519b4a92868f60438ece23ace7c4d2b7253a697a1f9e60",
+        "request": "cd8f51b0b5da71134933e9c4983cad7ecec357225e3df8f5b90ccb1a0bae9bb0",
+        "responses": "53496a403b4287cf9a614d2384f3a3d1b7ef1227094119e64549d3c9b882eb82"
       },
       "fleet.update_package_policy": {
         "parameters": "707eceede92f4c87e95dd748ac3d9f5bd3fb2337da73028caacce991880a003c",
@@ -1865,6 +2300,11 @@
         "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
         "request": "67d9b070449831e21bf32c01d9facdbbcc76872704cfc688eed981228640cf7a",
         "responses": "11888f27b2136940a68efedd77384cee7da5d5bd30eebac81b413607632fc1a6"
+      },
+      "fleet.upgrade_package_policies": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "223d89a805ad4cc007e50d033aa5485f9c4125f5fe45c81cd01e8c069bb02955",
+        "responses": "0239a40f100d9403e9a89030246bc83481c11198baa14ec284cce983d15f9679"
       },
       "roles.delete": {
         "parameters": "a5bbe0771c2d38f22a2bd0f1f20e74e3eeccdb1cfdf0475bee6e9e630cccef08",
@@ -2206,6 +2646,11 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "87d3a38b77180375a634a38a234eb657517c457df6212cd786276983b66269cc"
       },
+      "fleet.agent_tags": {
+        "parameters": "365152d146ca6bd9c5aeeeac23950a18fc71f056b26ceee03bb03c4a0ca06810",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "3b02bf76221c344168d44ed2b043806acd9d241dbe0e8f15adfddc9d96bde434"
+      },
       "fleet.bulk_reassign_agents": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "5920ec9c2bef99b0e9edb678112edac143d7242a9cb134e7633d3ade1e327abd",
@@ -2241,6 +2686,11 @@
         "request": "9cabfd57c4fec32826f644c5bebddbc71cfae8b13d0485b4d6876fb367d092c4",
         "responses": "114a2784481c9e356be5fd06ed5e03f4152a32cce858c8504fed92527f0f236c"
       },
+      "fleet.create_agent_download_source": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "949ef8ee3396e43a46b303d61f7d0c45fcbaa8febfe47f59e82cd71c88eeb7bc",
+        "responses": "882cd7c3c65929584096459be27de514b1f9da05761b2e9847b7ea7bc319434c"
+      },
       "fleet.create_agent_policy": {
         "parameters": "f36a06b3feb4280940b605f79d8a9ef2f38f8919a779b51efada55b4845753eb",
         "request": "6489115a59a998c9b076d50e9f5aa1faddd21d69fef524e909b1bfba2a8fed04",
@@ -2251,15 +2701,45 @@
         "request": "acef06ac434e846512bdd912c8a96ce69b983cd4967e863cd88e0fa535de8e28",
         "responses": "8fbedbca9f6c266ebb824090d8f4ddd82ae29f98e53de05dac266779803e992f"
       },
+      "fleet.create_fleet_server_host": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "ec7cf89562b0b12b772a440bd63d7ff1c42a53a8b5684c86b94c0981f2c8a734",
+        "responses": "96573c13c947e2470719c53b2725e04d375cb7eb2418a968b6c96f07e406b6fa"
+      },
+      "fleet.create_output": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "e509bb240de78d72c4c23f011b7dc3bbed3f91c89265a35af260adf30c496e18",
+        "responses": "53496a403b4287cf9a614d2384f3a3d1b7ef1227094119e64549d3c9b882eb82"
+      },
       "fleet.create_package_policy": {
         "parameters": "b28a8743e5f7a85ba0639cfb5c675aa1fc4ec103bfee48ffaceeadde66ef97dd",
         "request": "9f1650bc8c250a6c927e2eac75c2886bdea8b742cf1ab605d9fa8f6523d594a1",
         "responses": "2074247956e2f5c15bbdca6a4f552acbcdc11ae55c283bc852afff1ce48e6d2d"
       },
+      "fleet.delete_agent": {
+        "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "67b23ce439132d7f49b17186ee6db692f730b31c86460c6f25ca322f0d614598"
+      },
+      "fleet.delete_agent_download_source": {
+        "parameters": "333779d70183458c057480a9fe1f14b4cc56c94f33a3187c6ff2942de7bfd102",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "df58282ad3aa49fe1a5b15fdb2d267979c753d4065035d628ab5700571702e69"
+      },
       "fleet.delete_agent_policy": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "440cbf482a90d840b3d3c6cf219f2f479fb86de70289db752cd0e11abd937b69",
         "responses": "40dbf7786e848753bf131784e4db328149e97ef9e4958b6f6fd83e093bfa6ae8"
+      },
+      "fleet.delete_fleet_server_host": {
+        "parameters": "d9c0537cd50447671e6263193261ead794704ea59c4e641f0da429d28b8db347",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "df58282ad3aa49fe1a5b15fdb2d267979c753d4065035d628ab5700571702e69"
+      },
+      "fleet.delete_output": {
+        "parameters": "f580cb276493b55a8b519b4a92868f60438ece23ace7c4d2b7253a697a1f9e60",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "33afeaf9de5d62d69645bc2e1f560a9301372dc7b2ba2430d979175092e15d23"
       },
       "fleet.delete_package_policy": {
         "parameters": "7b3ff4d9102baf8bf0b7e8ab59ecca3caa06a146eba55244f279b6bf0b32a5f6",
@@ -2296,10 +2776,20 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "8f202f275b473351272efa2675e3c3eae5d454881688f18104e711e04a2625f9"
       },
+      "fleet.find_uninstall_tokens": {
+        "parameters": "a8696296f95fd432d6152c189995d40dd62866f90fcedee53ff29f30b8f292c1",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "0233eda57bca32697290d3baf3f2bbd9a62018ee97637afa80c88dff1f9938eb"
+      },
       "fleet.get_agent": {
         "parameters": "ab672a2e8c28bb03648a534037c3b24fdbfa81a5b8fa229292aef8f336e1673e",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "46ab98262066c621c2b428bcf8af922177f85b04c6ff5e9091d47cd46b047cbd"
+      },
+      "fleet.get_agent_download_source": {
+        "parameters": "5bc970a6382d9e4f78dd31f5617a01a617daf2c93556963ef2b488954a6a0cf3",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "882cd7c3c65929584096459be27de514b1f9da05761b2e9847b7ea7bc319434c"
       },
       "fleet.get_agent_policy": {
         "parameters": "339a0d7a42e96bc442e0a5e576cd930b203c9969dd8ab997cca3cd99e8563eeb",
@@ -2311,6 +2801,16 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "9522575d96d761d9b4a70bcbee0d56dbb4d543d48627f6dfaf40d421a2e4ecc0"
       },
+      "fleet.get_fleet_server_host": {
+        "parameters": "791b4cf42d7148ebb44ab2d70e658c751b22ddfe4d23f77f1753b86525dc00e7",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "96573c13c947e2470719c53b2725e04d375cb7eb2418a968b6c96f07e406b6fa"
+      },
+      "fleet.get_output": {
+        "parameters": "984b7c180357ae77f5bf5218c2d6cfe6f48fd7b630cc65295f943e0bc2983788",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "53496a403b4287cf9a614d2384f3a3d1b7ef1227094119e64549d3c9b882eb82"
+      },
       "fleet.get_package": {
         "parameters": "744a64ff550b9d844dc78301dd50e1fb66c8dd136f792be112c01a9a2d37a572",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -2321,15 +2821,30 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "b8c079f9223bff82be55898c1dc108acafbcf163cadd6b774e709fc40abf2de0"
       },
+      "fleet.get_uninstall_token": {
+        "parameters": "42d08cd4a441a8de90676b202f37de85d2c33c6b6c6e32b40da751420e503c2f",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "c49d2822d1e32cf0002ec858d7eea6d4641c3c6313047de43160358c971f2a1a"
+      },
       "fleet.install_package": {
         "parameters": "c318b17521297d282c41bf4ef2f03379307c67ead0bad6e6ae72e6123a986eb8",
         "request": "08a49297bd96c803c2c6a0f7143064e985eba39f1f2c26258b264ee9d0f7ca48",
         "responses": "c19804ab26ac8f8f400d3faa3841420663681ce512557ed8771c1968e8fa657e"
       },
+      "fleet.list_agent_download_sources": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "deedb4b18ef6a53bc0b67f43ec071d9e744b3a635a46115b5a3a78cc02b8e66f"
+      },
       "fleet.list_agent_uploads": {
         "parameters": "7573d7acb1b2d09214db7040ed2b9e3d3504106f5fe265487c529b2ae6f38933",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "7e8300abfe30b48574f35a17f827fce66ac3734e069d262e86e46a897523f9e0"
+      },
+      "fleet.list_fleet_server_hosts": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "4600f6a82809338b5646f8d2aa8efa50af96b6c2e92a5cb64b158c927a024160"
       },
       "fleet.list_outputs": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -2340,6 +2855,16 @@
         "parameters": "b352a8e834493b91c10fbe23ec7b08112f4745c2a3bfb01fffc274358679d410",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "ec27a8f86ef37e589472a5bdb409087bb41255d9b8ded1ff1b24c84736778eb5"
+      },
+      "fleet.output_health": {
+        "parameters": "984b7c180357ae77f5bf5218c2d6cfe6f48fd7b630cc65295f943e0bc2983788",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "44310140ed089d8aadca2931b3a4e39f8e33a418a134c7c17d2769f755bc1fd3"
+      },
+      "fleet.preview_package_policy_upgrade": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "db7515cc72939b164a8b4ec8aa1dc259b035416a6092cdb5c3d90b94d6865e47",
+        "responses": "af2948beafb1c0fd6707c34b67b2f55b44083720e115fb2e282cd9e5544e0500"
       },
       "fleet.reassign_agent": {
         "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
@@ -2371,10 +2896,30 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "caaffbedabc162be67215638d5b4fd6e49bd2003f56a0e6430b7a8ca7cb3aca6"
       },
+      "fleet.update_agent": {
+        "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
+        "request": "b98560e8b08f46d1e982ad451a46ad060521211a3febde56d164a96fe9f31897",
+        "responses": "46ab98262066c621c2b428bcf8af922177f85b04c6ff5e9091d47cd46b047cbd"
+      },
+      "fleet.update_agent_download_source": {
+        "parameters": "333779d70183458c057480a9fe1f14b4cc56c94f33a3187c6ff2942de7bfd102",
+        "request": "949ef8ee3396e43a46b303d61f7d0c45fcbaa8febfe47f59e82cd71c88eeb7bc",
+        "responses": "882cd7c3c65929584096459be27de514b1f9da05761b2e9847b7ea7bc319434c"
+      },
       "fleet.update_agent_policy": {
         "parameters": "b9c9b3d4717a6a59469eaf0e0ba7e7a14ed5fe1ac2b81b36021e460d3284d175",
         "request": "73ae99f3b5896c590e80d0ff6d3df17ae37e20aa722301daf70d59881159b074",
         "responses": "114a2784481c9e356be5fd06ed5e03f4152a32cce858c8504fed92527f0f236c"
+      },
+      "fleet.update_fleet_server_host": {
+        "parameters": "d9c0537cd50447671e6263193261ead794704ea59c4e641f0da429d28b8db347",
+        "request": "13db93eda4737093fa28fa5f2c42986f296b4b3f1f1731489d19e96925dba4ca",
+        "responses": "96573c13c947e2470719c53b2725e04d375cb7eb2418a968b6c96f07e406b6fa"
+      },
+      "fleet.update_output": {
+        "parameters": "f580cb276493b55a8b519b4a92868f60438ece23ace7c4d2b7253a697a1f9e60",
+        "request": "cd8f51b0b5da71134933e9c4983cad7ecec357225e3df8f5b90ccb1a0bae9bb0",
+        "responses": "53496a403b4287cf9a614d2384f3a3d1b7ef1227094119e64549d3c9b882eb82"
       },
       "fleet.update_package_policy": {
         "parameters": "707eceede92f4c87e95dd748ac3d9f5bd3fb2337da73028caacce991880a003c",
@@ -2385,6 +2930,11 @@
         "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
         "request": "67d9b070449831e21bf32c01d9facdbbcc76872704cfc688eed981228640cf7a",
         "responses": "11888f27b2136940a68efedd77384cee7da5d5bd30eebac81b413607632fc1a6"
+      },
+      "fleet.upgrade_package_policies": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "223d89a805ad4cc007e50d033aa5485f9c4125f5fe45c81cd01e8c069bb02955",
+        "responses": "0239a40f100d9403e9a89030246bc83481c11198baa14ec284cce983d15f9679"
       },
       "roles.delete": {
         "parameters": "a5bbe0771c2d38f22a2bd0f1f20e74e3eeccdb1cfdf0475bee6e9e630cccef08",
@@ -2726,6 +3276,11 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "87d3a38b77180375a634a38a234eb657517c457df6212cd786276983b66269cc"
       },
+      "fleet.agent_tags": {
+        "parameters": "365152d146ca6bd9c5aeeeac23950a18fc71f056b26ceee03bb03c4a0ca06810",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "3b02bf76221c344168d44ed2b043806acd9d241dbe0e8f15adfddc9d96bde434"
+      },
       "fleet.bulk_reassign_agents": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "5920ec9c2bef99b0e9edb678112edac143d7242a9cb134e7633d3ade1e327abd",
@@ -2761,6 +3316,11 @@
         "request": "9cabfd57c4fec32826f644c5bebddbc71cfae8b13d0485b4d6876fb367d092c4",
         "responses": "2b4e12c4586aedafbef5e77ce9f244c2ef6579da820bf2845cd592984822c9bf"
       },
+      "fleet.create_agent_download_source": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "d1a22f318a46a58a816cfa12ab9191174396fc444b43e82b70e52fc78e03d1bb",
+        "responses": "ad6a2d734c190c05f181f12e182c59e57250bb962ad0055f8f15b587f8efe449"
+      },
       "fleet.create_agent_policy": {
         "parameters": "f36a06b3feb4280940b605f79d8a9ef2f38f8919a779b51efada55b4845753eb",
         "request": "0b998dc61f9936367d81df8cebd1a0972a8a79cd1656b08ad976bb09e1c3bab9",
@@ -2771,15 +3331,45 @@
         "request": "43e01429f09b9728421731853f0f1e7840f3d074bb11aa6c513e84ea65d06df9",
         "responses": "5414e53b7883b3f01dd6348c67d166ec48bd3231cd4dcd6b142218dd5fcade7c"
       },
+      "fleet.create_fleet_server_host": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "ec7cf89562b0b12b772a440bd63d7ff1c42a53a8b5684c86b94c0981f2c8a734",
+        "responses": "96573c13c947e2470719c53b2725e04d375cb7eb2418a968b6c96f07e406b6fa"
+      },
+      "fleet.create_output": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "0789e125d1ada1f3b8c4131b4500563f6433728ec5fcd8518acde99c4cd68536",
+        "responses": "1ff5d0d069a0f13d9afa4e2951cbe350a2074e41aaf0611f15ba5778e68bb5d5"
+      },
       "fleet.create_package_policy": {
         "parameters": "b28a8743e5f7a85ba0639cfb5c675aa1fc4ec103bfee48ffaceeadde66ef97dd",
         "request": "ed79e04affea7777e01368d25520a3ab033f11a475798b0d8a36e32e09ce4899",
         "responses": "766ac8f89670c32bbf8da3197ad5143bf39a4ed9676e30ba9a48551a084352b1"
       },
+      "fleet.delete_agent": {
+        "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "ec652d4dce06f6cadbb4b37c6becd6362c859f2938516165e7442b3a49d80585"
+      },
+      "fleet.delete_agent_download_source": {
+        "parameters": "333779d70183458c057480a9fe1f14b4cc56c94f33a3187c6ff2942de7bfd102",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "74bab5749fc9ceb24c2cf7b087d65007800f6948ee7b181b95db6231fb383e23"
+      },
       "fleet.delete_agent_policy": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "440cbf482a90d840b3d3c6cf219f2f479fb86de70289db752cd0e11abd937b69",
         "responses": "40dbf7786e848753bf131784e4db328149e97ef9e4958b6f6fd83e093bfa6ae8"
+      },
+      "fleet.delete_fleet_server_host": {
+        "parameters": "d9c0537cd50447671e6263193261ead794704ea59c4e641f0da429d28b8db347",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "74bab5749fc9ceb24c2cf7b087d65007800f6948ee7b181b95db6231fb383e23"
+      },
+      "fleet.delete_output": {
+        "parameters": "f580cb276493b55a8b519b4a92868f60438ece23ace7c4d2b7253a697a1f9e60",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "33afeaf9de5d62d69645bc2e1f560a9301372dc7b2ba2430d979175092e15d23"
       },
       "fleet.delete_package_policy": {
         "parameters": "7b3ff4d9102baf8bf0b7e8ab59ecca3caa06a146eba55244f279b6bf0b32a5f6",
@@ -2816,10 +3406,20 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "a2b82a19745f9de1db270b3689e6799fa451162405e0486cc73e420cf35c858f"
       },
+      "fleet.find_uninstall_tokens": {
+        "parameters": "a8696296f95fd432d6152c189995d40dd62866f90fcedee53ff29f30b8f292c1",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "0233eda57bca32697290d3baf3f2bbd9a62018ee97637afa80c88dff1f9938eb"
+      },
       "fleet.get_agent": {
         "parameters": "ab672a2e8c28bb03648a534037c3b24fdbfa81a5b8fa229292aef8f336e1673e",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "4633b62e9a333913db845644d98833db107d5099509261eb1c315fe9339b01e9"
+      },
+      "fleet.get_agent_download_source": {
+        "parameters": "5bc970a6382d9e4f78dd31f5617a01a617daf2c93556963ef2b488954a6a0cf3",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "b75571febdb0cc2222a224226cfee19e3bc8793542de44d8750b67c2bd0aef65"
       },
       "fleet.get_agent_policy": {
         "parameters": "339a0d7a42e96bc442e0a5e576cd930b203c9969dd8ab997cca3cd99e8563eeb",
@@ -2831,6 +3431,16 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "04427e0453e25f99ec22a0f10df85d111671537e031da38158395198c30ae017"
       },
+      "fleet.get_fleet_server_host": {
+        "parameters": "791b4cf42d7148ebb44ab2d70e658c751b22ddfe4d23f77f1753b86525dc00e7",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "00338c65089f88a843c93f022b8a4a99b9d7ba0e178eb9258641f91e99b81b84"
+      },
+      "fleet.get_output": {
+        "parameters": "984b7c180357ae77f5bf5218c2d6cfe6f48fd7b630cc65295f943e0bc2983788",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "0c2c4a6ae651f1022c2300d0d599483d3359914435595f80b45da66622b13c4e"
+      },
       "fleet.get_package": {
         "parameters": "34bf3046a6d69c0a4ba063f23d3cb81a7cc02b9b1f62d367deb6753f5ef1cf97",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -2841,15 +3451,30 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "241be4a1d13d9d3dd5af4155d39cdca76ce34bbb9d062a25f57d79ff78c66062"
       },
+      "fleet.get_uninstall_token": {
+        "parameters": "42d08cd4a441a8de90676b202f37de85d2c33c6b6c6e32b40da751420e503c2f",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "c428c6803ad85c63d318b49ef68157e11b191706678e09be1f398d40b5ee3517"
+      },
       "fleet.install_package": {
         "parameters": "b075f5695414759dca011bae7b550d4df2d181d7d4f7d489b4d44d78f34d0a22",
         "request": "4663328ea07faa5fc6693e5ac4c9e3659071eff1bb0017be53c1e33b7865bf31",
         "responses": "c19804ab26ac8f8f400d3faa3841420663681ce512557ed8771c1968e8fa657e"
       },
+      "fleet.list_agent_download_sources": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "82acde6d77973af8a8b591026b1e2f257835318d2b3aa3b013e488bb1d34fcad"
+      },
       "fleet.list_agent_uploads": {
         "parameters": "7573d7acb1b2d09214db7040ed2b9e3d3504106f5fe265487c529b2ae6f38933",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "7e8300abfe30b48574f35a17f827fce66ac3734e069d262e86e46a897523f9e0"
+      },
+      "fleet.list_fleet_server_hosts": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "4600f6a82809338b5646f8d2aa8efa50af96b6c2e92a5cb64b158c927a024160"
       },
       "fleet.list_outputs": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -2860,6 +3485,16 @@
         "parameters": "b352a8e834493b91c10fbe23ec7b08112f4745c2a3bfb01fffc274358679d410",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "f4e63106671b974131c33af43634b5c7e856d0ee8da1582c8f9541f1cb65535b"
+      },
+      "fleet.output_health": {
+        "parameters": "984b7c180357ae77f5bf5218c2d6cfe6f48fd7b630cc65295f943e0bc2983788",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "44310140ed089d8aadca2931b3a4e39f8e33a418a134c7c17d2769f755bc1fd3"
+      },
+      "fleet.preview_package_policy_upgrade": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "db7515cc72939b164a8b4ec8aa1dc259b035416a6092cdb5c3d90b94d6865e47",
+        "responses": "d1125937e62caff8544effb5f8f53c19e189a734c93da583f78bb5cbdc045e86"
       },
       "fleet.reassign_agent": {
         "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
@@ -2891,10 +3526,30 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "caaffbedabc162be67215638d5b4fd6e49bd2003f56a0e6430b7a8ca7cb3aca6"
       },
+      "fleet.update_agent": {
+        "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
+        "request": "b98560e8b08f46d1e982ad451a46ad060521211a3febde56d164a96fe9f31897",
+        "responses": "4633b62e9a333913db845644d98833db107d5099509261eb1c315fe9339b01e9"
+      },
+      "fleet.update_agent_download_source": {
+        "parameters": "333779d70183458c057480a9fe1f14b4cc56c94f33a3187c6ff2942de7bfd102",
+        "request": "d1a22f318a46a58a816cfa12ab9191174396fc444b43e82b70e52fc78e03d1bb",
+        "responses": "b75571febdb0cc2222a224226cfee19e3bc8793542de44d8750b67c2bd0aef65"
+      },
       "fleet.update_agent_policy": {
         "parameters": "b9c9b3d4717a6a59469eaf0e0ba7e7a14ed5fe1ac2b81b36021e460d3284d175",
         "request": "0b998dc61f9936367d81df8cebd1a0972a8a79cd1656b08ad976bb09e1c3bab9",
         "responses": "2b4e12c4586aedafbef5e77ce9f244c2ef6579da820bf2845cd592984822c9bf"
+      },
+      "fleet.update_fleet_server_host": {
+        "parameters": "d9c0537cd50447671e6263193261ead794704ea59c4e641f0da429d28b8db347",
+        "request": "13db93eda4737093fa28fa5f2c42986f296b4b3f1f1731489d19e96925dba4ca",
+        "responses": "00338c65089f88a843c93f022b8a4a99b9d7ba0e178eb9258641f91e99b81b84"
+      },
+      "fleet.update_output": {
+        "parameters": "f580cb276493b55a8b519b4a92868f60438ece23ace7c4d2b7253a697a1f9e60",
+        "request": "ead4d96e97927a0b59d61e3fca73e00d8e6fa72cd9df71faeea213e9416c1864",
+        "responses": "0c2c4a6ae651f1022c2300d0d599483d3359914435595f80b45da66622b13c4e"
       },
       "fleet.update_package_policy": {
         "parameters": "707eceede92f4c87e95dd748ac3d9f5bd3fb2337da73028caacce991880a003c",
@@ -2905,6 +3560,11 @@
         "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
         "request": "67d9b070449831e21bf32c01d9facdbbcc76872704cfc688eed981228640cf7a",
         "responses": "11888f27b2136940a68efedd77384cee7da5d5bd30eebac81b413607632fc1a6"
+      },
+      "fleet.upgrade_package_policies": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "223d89a805ad4cc007e50d033aa5485f9c4125f5fe45c81cd01e8c069bb02955",
+        "responses": "0239a40f100d9403e9a89030246bc83481c11198baa14ec284cce983d15f9679"
       },
       "roles.delete": {
         "parameters": "a5bbe0771c2d38f22a2bd0f1f20e74e3eeccdb1cfdf0475bee6e9e630cccef08",
@@ -3246,6 +3906,11 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "b353929e89c5bb33a788f654b431da721bdbf1eddd92712fd66d0d3caab94e6b"
       },
+      "fleet.agent_tags": {
+        "parameters": "365152d146ca6bd9c5aeeeac23950a18fc71f056b26ceee03bb03c4a0ca06810",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "a982da554cce5bff71b56975903262c576ffdcc0beace34987040ddab3005ff0"
+      },
       "fleet.bulk_reassign_agents": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "5920ec9c2bef99b0e9edb678112edac143d7242a9cb134e7633d3ade1e327abd",
@@ -3281,6 +3946,11 @@
         "request": "9cabfd57c4fec32826f644c5bebddbc71cfae8b13d0485b4d6876fb367d092c4",
         "responses": "55344ff2b61a42f64495980df1c4151717b39b284e4df07372d62041787d007f"
       },
+      "fleet.create_agent_download_source": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "d1a22f318a46a58a816cfa12ab9191174396fc444b43e82b70e52fc78e03d1bb",
+        "responses": "ab9e7323a52e6feba54e6553b88ab5f60e88f2a81124fbc89f6b1a0afe41112b"
+      },
       "fleet.create_agent_policy": {
         "parameters": "f36a06b3feb4280940b605f79d8a9ef2f38f8919a779b51efada55b4845753eb",
         "request": "04839f4545d16e3513f17503b2cab4ef85c70b2431dc337bb756dbb33119c7ae",
@@ -3291,15 +3961,45 @@
         "request": "43e01429f09b9728421731853f0f1e7840f3d074bb11aa6c513e84ea65d06df9",
         "responses": "5121db20fac6330177579d16ae3a45ff20020738241b8823f97659db187661f9"
       },
+      "fleet.create_fleet_server_host": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "3f685f5c02cb9bc647dc5c61c6c095cdc79142324da8a5289ff419fdc6ebbec5",
+        "responses": "0ba771fb19ff3173bc788c8c5ea57ccae207333766c376259724b8fb76640009"
+      },
+      "fleet.create_output": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "ff653025e744d8d3558c1dd9dded9441da7705673d0aa5be66dae941e538f9c6",
+        "responses": "6c3311e31476f19e0f0aa88a7d1e5ac9e486bf88aeecdb2a7465c3a922e84bd9"
+      },
       "fleet.create_package_policy": {
         "parameters": "b28a8743e5f7a85ba0639cfb5c675aa1fc4ec103bfee48ffaceeadde66ef97dd",
         "request": "7dab191683f9f2c8cf7aad1e598471ee53d14151b348c0997e3836bb44cca149",
         "responses": "d382c6c6dd371f34b2dadf3c1567d5aeed7f01b2ceb23edd91938e3ccb1e8d63"
       },
+      "fleet.delete_agent": {
+        "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "320ab04a686721d2e3fca1fd6b8dc798924d94febd23b8b9795d365b78829a04"
+      },
+      "fleet.delete_agent_download_source": {
+        "parameters": "333779d70183458c057480a9fe1f14b4cc56c94f33a3187c6ff2942de7bfd102",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "d5fd4b01bf229fe5e73fdc07a6c19b53479c5b7a1fa61d45d2707acb821cab04"
+      },
       "fleet.delete_agent_policy": {
         "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
         "request": "440cbf482a90d840b3d3c6cf219f2f479fb86de70289db752cd0e11abd937b69",
         "responses": "be0277032541aa6a146c082ccf22cc1600efba821609834e6323b02b58a53bd5"
+      },
+      "fleet.delete_fleet_server_host": {
+        "parameters": "d9c0537cd50447671e6263193261ead794704ea59c4e641f0da429d28b8db347",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "d5fd4b01bf229fe5e73fdc07a6c19b53479c5b7a1fa61d45d2707acb821cab04"
+      },
+      "fleet.delete_output": {
+        "parameters": "f580cb276493b55a8b519b4a92868f60438ece23ace7c4d2b7253a697a1f9e60",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "ed040fb4d990845207d70158f83e6129aa02152ce40ec7de67673f83be7e6ebc"
       },
       "fleet.delete_package_policy": {
         "parameters": "7b3ff4d9102baf8bf0b7e8ab59ecca3caa06a146eba55244f279b6bf0b32a5f6",
@@ -3336,10 +4036,20 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "45a71de6f87466e385da99fec832bf64f4dbd59198a5cb3915c3ad65d3b5dfec"
       },
+      "fleet.find_uninstall_tokens": {
+        "parameters": "a8696296f95fd432d6152c189995d40dd62866f90fcedee53ff29f30b8f292c1",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "3c29016563e7a8ff97af14732e314753ee22e006985626a1dda5d5927cef741f"
+      },
       "fleet.get_agent": {
         "parameters": "ab672a2e8c28bb03648a534037c3b24fdbfa81a5b8fa229292aef8f336e1673e",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "d8ddaa57ef6c072e5d1b2b0b9df76a8ec73c166ff2dc60a0f0109abebf5c6ddf"
+      },
+      "fleet.get_agent_download_source": {
+        "parameters": "5bc970a6382d9e4f78dd31f5617a01a617daf2c93556963ef2b488954a6a0cf3",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "e8e2641092067cc9e02328caf06bb703111c615df13356a2b4b49b01ddf9d669"
       },
       "fleet.get_agent_policy": {
         "parameters": "339a0d7a42e96bc442e0a5e576cd930b203c9969dd8ab997cca3cd99e8563eeb",
@@ -3351,6 +4061,16 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "838a1bf883d92b9e0d5130fb299f9d5a39d0f3b835cb4e366dc414ce7918c9a5"
       },
+      "fleet.get_fleet_server_host": {
+        "parameters": "791b4cf42d7148ebb44ab2d70e658c751b22ddfe4d23f77f1753b86525dc00e7",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "070eee0d36581f3cb39a6a8700248d176bf6c2ec5969e51e320f6031a194e9bc"
+      },
+      "fleet.get_output": {
+        "parameters": "984b7c180357ae77f5bf5218c2d6cfe6f48fd7b630cc65295f943e0bc2983788",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "e18466d7ab9088e9b29e4242f6999240822972549cdd91ec492b02fbe608559b"
+      },
       "fleet.get_package": {
         "parameters": "34bf3046a6d69c0a4ba063f23d3cb81a7cc02b9b1f62d367deb6753f5ef1cf97",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -3361,15 +4081,30 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "ec8a7204d4eda97f03d07bb98c9311e16d0fbd2789cbd804052acf7e65144fe6"
       },
+      "fleet.get_uninstall_token": {
+        "parameters": "42d08cd4a441a8de90676b202f37de85d2c33c6b6c6e32b40da751420e503c2f",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "5789cbf925608854139b5733277b543a59bcbb72480898406c56b7057b771c83"
+      },
       "fleet.install_package": {
         "parameters": "b075f5695414759dca011bae7b550d4df2d181d7d4f7d489b4d44d78f34d0a22",
         "request": "4e1585b5a30db55cef8bacac7e0d6c3e2fe7bdc9e5a0a9b7908192e305d957a6",
         "responses": "d8520de391b438251c78c046c688cacc614b32a4751bac755a7c13a7215df9bc"
       },
+      "fleet.list_agent_download_sources": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "c85a203a2fc6746dbd2d8b5fe57d4be1b02f3afbb404b37691cfed5429015f54"
+      },
       "fleet.list_agent_uploads": {
         "parameters": "7573d7acb1b2d09214db7040ed2b9e3d3504106f5fe265487c529b2ae6f38933",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "3ad25eb71449988ac9ba946afc5bfabaf554cd810540204373706568b87b828d"
+      },
+      "fleet.list_fleet_server_hosts": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "6c78727ad1b5ba97331c5931d023c4ed12daa7b5c7a1952bd393681e10552236"
       },
       "fleet.list_outputs": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -3380,6 +4115,16 @@
         "parameters": "b352a8e834493b91c10fbe23ec7b08112f4745c2a3bfb01fffc274358679d410",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "ca6074861c47ce6dc46fc668b3afe88a6aacb1af920b6c3575257b29c7c648b5"
+      },
+      "fleet.output_health": {
+        "parameters": "984b7c180357ae77f5bf5218c2d6cfe6f48fd7b630cc65295f943e0bc2983788",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "b2f1d07fed7b6856ab6bbacba052e175c2f71bbc5a99b038bdd4872bcf1986c3"
+      },
+      "fleet.preview_package_policy_upgrade": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "db7515cc72939b164a8b4ec8aa1dc259b035416a6092cdb5c3d90b94d6865e47",
+        "responses": "bf66aad663722033ce23d9ac934f65a3f2437f9b78a47f32f2b1f8dae62941f3"
       },
       "fleet.reassign_agent": {
         "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
@@ -3411,10 +4156,30 @@
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "f4cff66dc60b31dcef38b98234c7bde5d7cd2bbad86bc1e4cd49b11a39a5d450"
       },
+      "fleet.update_agent": {
+        "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
+        "request": "55e913c73904aa0651ab06163a3b7e1598ace6ca3be1270d93b515b2030a9f90",
+        "responses": "d8ddaa57ef6c072e5d1b2b0b9df76a8ec73c166ff2dc60a0f0109abebf5c6ddf"
+      },
+      "fleet.update_agent_download_source": {
+        "parameters": "333779d70183458c057480a9fe1f14b4cc56c94f33a3187c6ff2942de7bfd102",
+        "request": "d1a22f318a46a58a816cfa12ab9191174396fc444b43e82b70e52fc78e03d1bb",
+        "responses": "e8e2641092067cc9e02328caf06bb703111c615df13356a2b4b49b01ddf9d669"
+      },
       "fleet.update_agent_policy": {
         "parameters": "b9c9b3d4717a6a59469eaf0e0ba7e7a14ed5fe1ac2b81b36021e460d3284d175",
         "request": "04839f4545d16e3513f17503b2cab4ef85c70b2431dc337bb756dbb33119c7ae",
         "responses": "55344ff2b61a42f64495980df1c4151717b39b284e4df07372d62041787d007f"
+      },
+      "fleet.update_fleet_server_host": {
+        "parameters": "d9c0537cd50447671e6263193261ead794704ea59c4e641f0da429d28b8db347",
+        "request": "c94e94ade68c845bfe62598d33c95d06a7973e1bf4287824cdf538135e3c4b99",
+        "responses": "070eee0d36581f3cb39a6a8700248d176bf6c2ec5969e51e320f6031a194e9bc"
+      },
+      "fleet.update_output": {
+        "parameters": "f580cb276493b55a8b519b4a92868f60438ece23ace7c4d2b7253a697a1f9e60",
+        "request": "a70ad160c4a367ef76d09df065e5941a2d01d564a06abf6e81408a4e95382d89",
+        "responses": "e18466d7ab9088e9b29e4242f6999240822972549cdd91ec492b02fbe608559b"
       },
       "fleet.update_package_policy": {
         "parameters": "707eceede92f4c87e95dd748ac3d9f5bd3fb2337da73028caacce991880a003c",
@@ -3425,6 +4190,11 @@
         "parameters": "33e910e1d16b63d0c0c796b3ff0f40ec0d117e410ba2e7362ccf77ccf970dbe2",
         "request": "67d9b070449831e21bf32c01d9facdbbcc76872704cfc688eed981228640cf7a",
         "responses": "d1ab9ed5fc3a94715ff2806225d7ed53471149957f37c6228745860e6c6f8568"
+      },
+      "fleet.upgrade_package_policies": {
+        "parameters": "0221d502e7cf1415fc7215cafb85fee15dd020ed7e3b62bb9b3754789f70c378",
+        "request": "223d89a805ad4cc007e50d033aa5485f9c4125f5fe45c81cd01e8c069bb02955",
+        "responses": "6831845ed58725ba76e50b176bbf0c24da0c282fd5f70389b58359d8694be454"
       },
       "roles.delete": {
         "parameters": "a5bbe0771c2d38f22a2bd0f1f20e74e3eeccdb1cfdf0475bee6e9e630cccef08",

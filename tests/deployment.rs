@@ -4,7 +4,7 @@ use crabana::{
     exceptions::{Entry, ListSelector, NewItem, NewList, Operator},
     fleet::{
         ActionStatus, AgentActionStatus, AgentSelection, BulkActionResult, NewAgentPolicy,
-        NewPackagePolicy, PackageRef, PolicyInput, PolicyStream, UploadStatus,
+        NewOutput, NewPackagePolicy, PackageRef, PolicyInput, PolicyStream, UploadStatus,
     },
     http::{Certificate, Credentials, StatusCode, TransportBuilder, Url},
     poll::{PollOptions, WaitOutcome},
@@ -484,6 +484,33 @@ async fn fleet_agent_bulk_actions_and_diagnostics() {
             .await
             .contains(&"owned-fixture".to_owned())
     );
+    let in_use = fleet.agent_tags().send_json().await.unwrap();
+    assert!(in_use.items.contains(&"owned-fixture".to_owned()));
+
+    let peer = fleet
+        .update_agent(&peer_id)
+        .tags(["krs-single"])
+        .send_json()
+        .await
+        .unwrap()
+        .item;
+    assert_eq!(peer.tag_list(), ["krs-single"]);
+
+    let cleared = fleet
+        .update_agent(&peer_id)
+        .tags(Vec::<String>::new())
+        .send_json()
+        .await
+        .unwrap()
+        .item;
+    assert!(cleared.tag_list().is_empty());
+
+    let unknown = fleet
+        .delete_agent("krs-no-such-agent")
+        .send()
+        .await
+        .unwrap_err();
+    assert!(unknown.is_not_found());
 
     let target = fleet
         .get_agent_policy("fixture-agent-target")
@@ -619,6 +646,51 @@ async fn fleet_agent_bulk_actions_and_diagnostics() {
             .await
             .contains(&"owned-fixture".to_owned())
     );
+}
+
+/// Kibana stores output secrets only once a Fleet Server is running, so the
+/// scenarios that run before the Agents cannot check this.
+#[tokio::test]
+#[ignore = "requires the disposable deployment runner with a real Agent"]
+async fn fleet_output_secrets_survive_unrelated_changes() {
+    let client = admin();
+    let fleet = client.fleet();
+    let id = uuid::Uuid::new_v4().to_string();
+
+    let result: Result<()> = async {
+        let definition = NewOutput::new("kafka", &id, ["kafka.example:9092"])
+            .id(&id)
+            .field("topic", "logs")?
+            .field("auth_type", "user_pass")?
+            .field("username", "shipper")?
+            .field("secrets", json!({"password": "one", "ssl": {"key": "two"}}))?;
+        let output = fleet.create_output(&definition).send_json().await?.item;
+        let stored = output.extra["secrets"].clone();
+        assert!(stored["password"]["id"].is_string(), "{stored}");
+
+        let update = fleet.update_output(&output).field("topic", "changed");
+        update.send().await?;
+        let output = fleet.get_output(&id).send_json().await?.item;
+        assert_eq!(output.extra["topic"], "changed");
+        assert_eq!(output.extra["secrets"], stored);
+
+        let mut secrets = stored.clone();
+        secrets["ssl"]["key"] = json!("three");
+        let update = fleet.update_output(&output).field("secrets", secrets);
+        update.send().await?;
+        let output = fleet.get_output(&id).send_json().await?.item;
+        let changed = &output.extra["secrets"];
+        assert_eq!(changed["password"], stored["password"]);
+        assert!(changed["ssl"]["key"]["id"].is_string(), "{changed}");
+        assert_ne!(changed["ssl"]["key"], stored["ssl"]["key"]);
+        Ok(())
+    }
+    .await;
+
+    // Kibana reports an error here if a reference to a deleted secret is left.
+    let deleted = fleet.delete_output(&id).send().await;
+    result.unwrap();
+    deleted.unwrap();
 }
 
 async fn alerts_for(rule_id: &str) -> u64 {

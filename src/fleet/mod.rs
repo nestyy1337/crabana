@@ -15,12 +15,15 @@
 //! requested; [`AgentPolicyEdit::clear_data_output_id`] restores the default
 //! output with JSON null.
 //!
+//! Outputs, Fleet Server hosts and download sources are shared by every space.
+//! Changing one reaches the agents of every policy that uses it.
+//!
 //! Policy variables can hold credentials, so `Debug` output of package policies
 //! and their inputs omits variable values.
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-use crate::{Kibana, Scope, http::Method, request::endpoint};
+use crate::{Kibana, Request, Scope, http::Method, request::endpoint};
 
 /// Pagination and KQL filtering for Fleet collections, whose pages start at one.
 macro_rules! page_setters {
@@ -67,8 +70,11 @@ mod actions;
 mod agent_policies;
 mod agents;
 mod enrollment;
+mod hosts;
+mod outputs;
 mod package_policies;
 mod packages;
+mod uninstall;
 mod wait;
 
 pub use actions::{
@@ -81,21 +87,33 @@ pub use agent_policies::{
     UpdateAgentPolicy,
 };
 pub use agents::{
-    Agent, AgentSelection, AgentStatus, AgentStatusCounts, AgentStatusSummary, BulkActionResult,
-    BulkReassignAgents, BulkRequestAgentDiagnostics, BulkUnenrollAgents, BulkUpdateAgentTags,
-    BulkUpgradeAgents, DiagnosticMetric, FindAgents, GetAgent, ReassignAgent,
-    RequestAgentDiagnostics, UnenrollAgent, UpgradeAgent,
+    Agent, AgentSelection, AgentStatus, AgentStatusCounts, AgentStatusSummary, AgentTags,
+    BulkActionResult, BulkReassignAgents, BulkRequestAgentDiagnostics, BulkUnenrollAgents,
+    BulkUpdateAgentTags, BulkUpgradeAgents, DeleteAgent, DiagnosticMetric, FindAgents, GetAgent,
+    ReassignAgent, RequestAgentDiagnostics, UnenrollAgent, UpdateAgent, UpgradeAgent,
 };
 pub use enrollment::{
     CreateEnrollmentKey, EnrollmentKey, FindEnrollmentKeys, GetEnrollmentKey, RevokeEnrollmentKey,
 };
+pub use hosts::{
+    AgentDownloadSource, CreateAgentDownloadSource, CreateFleetServerHost,
+    DeleteAgentDownloadSource, DeleteFleetServerHost, FleetServerHost, GetAgentDownloadSource,
+    GetFleetServerHost, ListAgentDownloadSources, ListFleetServerHosts, NewAgentDownloadSource,
+    NewFleetServerHost, UpdateAgentDownloadSource, UpdateFleetServerHost,
+};
+pub use outputs::{
+    CreateOutput, DeleteOutput, GetOutput, GetOutputHealth, NewOutput, Output, OutputHealth,
+    UpdateOutput,
+};
 pub use package_policies::{
     CreatePackagePolicy, DeletePackagePolicy, FindPackagePolicies, GetPackagePolicy,
     GetSimplifiedPackagePolicy, NewPackagePolicy, PackagePolicy, PackagePolicyEdit,
-    PackagePolicyUpdate, PackageRef, PolicyInput, PolicyStream, SimplifiedPackagePolicy,
-    UpdatePackagePolicy,
+    PackagePolicyUpdate, PackagePolicyUpgrade, PackagePolicyUpgradePreview, PackageRef,
+    PolicyInput, PolicyStream, PreviewPackagePolicyUpgrade, SimplifiedPackagePolicy,
+    UpdatePackagePolicy, UpgradePackagePolicies,
 };
 pub use packages::{GetPackage, InstallPackage, ListPackages, Package, UninstallPackage};
+pub use uninstall::{FindUninstallTokens, GetUninstallToken, UninstallToken, UninstallTokenInfo};
 pub use wait::ActionWaitError;
 
 /// Fleet wraps single resources in `{"item": ...}`.
@@ -127,6 +145,48 @@ pub struct FleetPage<T> {
     pub(crate) next_search_after: Option<String>,
 }
 
+/// Sends a retrieved resource's secret references along with an update. Kibana
+/// deletes stored secrets that an update does not mention.
+fn keep_secrets<'a>(request: Request<'a>, retrieved: &Map<String, Value>) -> Request<'a> {
+    match retrieved.get("secrets") {
+        None | Some(Value::Null) => request,
+        Some(secrets) => request.field("secrets", secrets),
+    }
+}
+
+/// Sets a field of an update that sends stored secrets along, unless it holds a
+/// credential that is stored as a secret. Given both, Kibana fails or stores the
+/// two side by side. Dropping the reference here is no way out: Kibana deletes
+/// that secret, but goes on referring to it if another one remains.
+fn set_field<'a>(request: Request<'a>, name: &str, value: impl Serialize) -> Request<'a> {
+    let request = request.field(name, value);
+    let conflict = request
+        .json_body()
+        .is_some_and(|body| repeats_secret(&body["secrets"][name], &body[name]));
+    if conflict {
+        request.invalid(format!(
+            "{name} holds a credential that is stored as a secret; change it in secrets"
+        ))
+    } else {
+        request
+    }
+}
+
+/// Secrets are nested like the plain fields, as in `secrets.ssl.key`.
+fn repeats_secret(stored: &Value, value: &Value) -> bool {
+    match (stored, value) {
+        (Value::Null, _) | (_, Value::Null) => false,
+        // Kibana does not count an empty string as a credential.
+        (_, Value::String(text)) => !text.is_empty(),
+        (Value::Object(stored), Value::Object(fields)) => fields.iter().any(|(name, value)| {
+            stored
+                .get(name)
+                .is_some_and(|stored| repeats_secret(stored, value))
+        }),
+        _ => true,
+    }
+}
+
 /// The Fleet API. Endpoints are grouped by resource in private modules and
 /// re-exported here.
 #[derive(Clone, Copy, Debug)]
@@ -141,6 +201,8 @@ impl<'a> Fleet<'a> {
         )
     }
 
+    /// Decode the items as [`Output`] with
+    /// `list_outputs().send().await?.json_as::<FleetPage<Output>>().await?`.
     pub fn list_outputs(&self) -> ListOutputs<'a> {
         ListOutputs(
             self.0

@@ -3,7 +3,7 @@ use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{Fleet, FleetPage, Item};
+use super::{Fleet, FleetPage, Item, Items};
 use crate::{
     Request, Result, Scope,
     http::Method,
@@ -249,8 +249,53 @@ impl<'a> Fleet<'a> {
         )
     }
 
+    /// Changes only the fields set on the returned builder. For several agents,
+    /// or to add a tag to the existing ones, use [`Self::bulk_update_agent_tags`].
+    pub fn update_agent(&self, id: &str) -> UpdateAgent<'a> {
+        UpdateAgent(
+            self.0
+                .request(Method::PUT, Scope::Space, &["api", "fleet", "agents", id])
+                .json(&json!({})),
+        )
+    }
+
+    /// Hides an agent from Fleet by marking its record inactive. This neither
+    /// tells the agent nor revokes its API keys, so use it for a host that is
+    /// gone, and [`Self::unenroll_agent`] for one that still runs.
+    pub fn delete_agent(&self, id: &str) -> DeleteAgent<'a> {
+        DeleteAgent(self.0.request(
+            Method::DELETE,
+            Scope::Space,
+            &["api", "fleet", "agents", id],
+        ))
+    }
+
+    /// The tags in use by active agents, up to 10,000.
+    pub fn agent_tags(&self) -> AgentTags<'a> {
+        AgentTags(self.0.request(
+            Method::GET,
+            Scope::Space,
+            &["api", "fleet", "agents", "tags"],
+        ))
+    }
+
     /// Schedules an upgrade; the acknowledgment is not proof of completion.
     /// Container agents cannot perform Fleet-managed binary upgrades.
+    ///
+    /// Kibana can list the versions agents can upgrade to. The route is missing
+    /// from Kibana 8.19's OpenAPI document, so it has no named builder while 8.19
+    /// is supported; send it with [`Kibana::request`](crate::Kibana::request):
+    ///
+    /// ```no_run
+    /// use crabana::{Scope, fleet::Items, http::Method};
+    ///
+    /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
+    /// let route = ["api", "fleet", "agents", "available_versions"];
+    /// let versions: Items<String> = client.request(Method::GET, Scope::Space, &route).send_json().await?;
+    /// # let _ = versions;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn upgrade_agent(&self, id: &str, version: &str) -> UpgradeAgent<'a> {
         UpgradeAgent(
             self.0
@@ -444,6 +489,48 @@ impl AgentStatus<'_> {
 endpoint! {
     /// `POST /api/fleet/agents/{agentId}/reassign`
     ReassignAgent => Value
+}
+
+endpoint! {
+    /// `PUT /api/fleet/agents/{agentId}`
+    UpdateAgent => Item<Agent>
+}
+
+impl UpdateAgent<'_> {
+    /// Replaces every tag. An empty list removes them all. Kibana 9.1 and later
+    /// accept up to 10.
+    pub fn tags<I: IntoIterator<Item = S>, S: Into<String>>(self, tags: I) -> Self {
+        let tags: Vec<String> = tags.into_iter().map(Into::into).collect();
+        Self(self.0.field("tags", tags))
+    }
+
+    /// Adds metadata of your own to the agent's record. Keys that are left out
+    /// keep their values; set one to null to clear it.
+    pub fn user_provided_metadata(self, metadata: Map<String, Value>) -> Self {
+        Self(self.0.field("user_provided_metadata", metadata))
+    }
+}
+
+endpoint! {
+    /// `DELETE /api/fleet/agents/{agentId}`
+    DeleteAgent => Value
+}
+
+endpoint! {
+    /// `GET /api/fleet/agents/tags`
+    AgentTags => Items<String>
+}
+
+impl AgentTags<'_> {
+    /// Only tags of agents matching this KQL filter.
+    pub fn kuery(self, kuery: &str) -> Self {
+        Self(self.0.param("kuery", kuery))
+    }
+
+    /// Also includes tags that only inactive agents have.
+    pub fn show_inactive(self, show: bool) -> Self {
+        Self(self.0.param("showInactive", show))
+    }
 }
 
 endpoint! {
