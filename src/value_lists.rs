@@ -145,7 +145,9 @@ pub struct ValueListItem {
     pub value: String,
     #[serde(rename = "type")]
     pub list_type: String,
-    /// Opaque concurrency token for [`PatchValueListItem::revision`].
+    /// Opaque concurrency token for [`PatchValueListItem::revision`]. Kibana
+    /// leaves it out of the items that [`ValueLists::get_value`] returns, so
+    /// read the item with [`ValueLists::get_item`] before changing it.
     #[serde(rename = "_version", default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<String>,
     #[serde(flatten)]
@@ -247,6 +249,12 @@ impl<'a> ValueLists<'a> {
     /// answers HTTP 409 and deletes nothing, unless
     /// [`delete_references`](DeleteValueList::delete_references) or
     /// [`ignore_references`](DeleteValueList::ignore_references) is set.
+    ///
+    /// Kibana deletes only the items a search can see. An item that was just
+    /// created with [`refresh(false)`](CreateValueListItem::refresh), or that an
+    /// import has yet to write, stays behind without a list. A new list with the
+    /// same ID then contains it. Wait until such writes are visible, as shown
+    /// for [`Self::import_items`], before deleting the list.
     pub fn delete(&self, id: &str) -> DeleteValueList<'a> {
         DeleteValueList(
             self.0
@@ -264,6 +272,9 @@ impl<'a> ValueLists<'a> {
 
     /// Adds one value. Kibana does not reject a value the list already has.
     /// For many values, use [`Self::import_items`].
+    ///
+    /// Kibana stores the value without surrounding spaces and only up to its
+    /// first line break. The answer still repeats it as it was sent.
     pub fn create_item(&self, list_id: &str, value: &str) -> CreateValueListItem<'a> {
         CreateValueListItem(
             self.0
@@ -290,7 +301,9 @@ impl<'a> ValueLists<'a> {
     /// - In an `ip` list, a range in CIDR notation matches every address in it.
     /// - In a `text` list, words match: `web` also finds `web server`.
     ///
-    /// Kibana answers HTTP 404 for no match:
+    /// Kibana answers HTTP 404 for no match, but also for a list that does not
+    /// exist in the space. A mistyped list ID therefore looks like a value that
+    /// is not listed; check the list with [`Self::get`] when that matters.
     ///
     /// ```no_run
     /// use crabana::ResultExt;
@@ -311,14 +324,13 @@ impl<'a> ValueLists<'a> {
         )
     }
 
-    /// Replaces the value of one item.
-    pub fn patch_item(&self, id: &str, value: &str) -> PatchValueListItem<'a> {
+    /// Changes only the fields set on the returned builder.
+    pub fn patch_item(&self, id: &str) -> PatchValueListItem<'a> {
         PatchValueListItem(
             self.0
                 .request(Method::PATCH, Scope::Space, &["api", "lists", "items"])
                 .nonempty("id", id)
-                .field("id", id)
-                .field("value", value),
+                .field("id", id),
         )
     }
 
@@ -331,7 +343,8 @@ impl<'a> ValueLists<'a> {
     }
 
     /// Deletes the items matching one value and returns them, up to 10,000. No
-    /// match is HTTP 404. With more matches than that, some can remain.
+    /// match is HTTP 404, and so is an unknown list. With more matches than that,
+    /// some can remain.
     ///
     /// Items match as for [`Self::get_value`], so this can delete more than one
     /// value: `web` also deletes `web server` from a `text` list, and
@@ -480,9 +493,15 @@ impl PatchValueList<'_> {
         Self(self.0.field("meta", meta))
     }
 
-    /// Fails with HTTP 409 if the list changed since [`ValueList::revision`] was read.
+    /// Fails with HTTP 409 if the list changed since [`ValueList::revision`] was
+    /// read. Kibana skips this check for an empty token, so an empty one fails
+    /// before HTTP.
     pub fn revision(self, revision: &str) -> Self {
-        Self(self.0.field("_version", revision))
+        Self(
+            self.0
+                .nonempty("_version", revision)
+                .field("_version", revision),
+        )
     }
 }
 
@@ -534,7 +553,8 @@ impl CreateValueListItem<'_> {
 
     /// Without this, Kibana answers once searches can see the item, which can
     /// take a second. `true` makes that immediate at a cost to the cluster, and
-    /// `false` answers without waiting.
+    /// `false` answers without waiting. Deleting the list before searches see
+    /// the item leaves the item behind; see [`ValueLists::delete`].
     pub fn refresh(self, refresh: bool) -> Self {
         Self(self.0.field("refresh", refresh.to_string()))
     }
@@ -556,17 +576,27 @@ endpoint! {
 }
 
 impl PatchValueListItem<'_> {
+    pub fn value(self, value: &str) -> Self {
+        Self(self.0.field("value", value))
+    }
+
     pub fn meta(self, meta: Map<String, Value>) -> Self {
         Self(self.0.field("meta", meta))
     }
 
-    /// Fails with HTTP 409 if the item changed since [`ValueListItem::revision`] was read.
+    /// Fails with HTTP 409 if the item changed since [`ValueListItem::revision`]
+    /// was read. Kibana skips this check for an empty token, so an empty one
+    /// fails before HTTP.
     pub fn revision(self, revision: &str) -> Self {
-        Self(self.0.field("_version", revision))
+        Self(
+            self.0
+                .nonempty("_version", revision)
+                .field("_version", revision),
+        )
     }
 
-    /// Makes searches see the change at once. Without this, Kibana still waits
-    /// until they do, which takes at least a second.
+    /// Makes searches see the change at once. Kibana waits at least a second
+    /// before it answers, whether this is set or not.
     pub fn refresh(self, refresh: bool) -> Self {
         Self(self.0.field("refresh", refresh.to_string()))
     }
@@ -636,9 +666,7 @@ macro_rules! find_builders {
             pub fn sort_order(self, order: SortOrder) -> Self {
                 Self(self.0.param("sort_order", order.as_str()))
             }
-        }
 
-        impl $name<'_> {
             /// How many lists or items match, in one request.
             pub async fn count(self) -> Result<u64> {
                 Ok(self.fetch(1).await?.total)

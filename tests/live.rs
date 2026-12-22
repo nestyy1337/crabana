@@ -1276,11 +1276,22 @@ async fn value_lists_items_imports_and_exception_references() {
             .send_json()
             .await?;
         let changed = value_lists
-            .patch_item(&item.id, "web-2")
+            .patch_item(&item.id)
+            .value("web-2")
             .refresh(true)
             .send_json()
             .await?;
         assert_eq!(changed.value, "web-2");
+        let ticket = serde_json::json!({"ticket": "SEC-1"})
+            .as_object()
+            .unwrap()
+            .clone();
+        value_lists
+            .patch_item(&item.id)
+            .meta(ticket)
+            .refresh(true)
+            .send()
+            .await?;
         assert_eq!(
             value_lists.get_item(&item.id).send_json().await?.value,
             "web-2"

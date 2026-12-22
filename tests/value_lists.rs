@@ -173,7 +173,8 @@ async fn items_are_selected_by_id_or_by_list_and_value() {
 
     mock.json(item("i1", "10.0.0.6"));
     value_lists
-        .patch_item("i1", "10.0.0.6")
+        .patch_item("i1")
+        .value("10.0.0.6")
         .revision("WzIsMV0=")
         .refresh(false)
         .send()
@@ -182,6 +183,29 @@ async fn items_are_selected_by_id_or_by_list_and_value() {
     mock.take().route("PATCH", route, &[]).body(json!({
         "id": "i1", "value": "10.0.0.6", "_version": "WzIsMV0=", "refresh": "false"
     }));
+
+    // Kibana keeps a value that is left out.
+    mock.json(item("i1", "10.0.0.6"));
+    let meta = json!({"ticket": "SEC-1"}).as_object().unwrap().clone();
+    value_lists
+        .patch_item("i1")
+        .meta(meta)
+        .send()
+        .await
+        .unwrap();
+    mock.take()
+        .route("PATCH", route, &[])
+        .body(json!({"id": "i1", "meta": {"ticket": "SEC-1"}}));
+
+    // Kibana would skip the conflict check.
+    for unchecked in [
+        value_lists.patch_item("i1").revision("").into_request(),
+        value_lists.patch("scanners").revision("").into_request(),
+    ] {
+        let error = unchecked.send().await.unwrap_err();
+        assert!(matches!(error, Error::InvalidRequest(_)), "{error:?}");
+    }
+    assert_eq!(mock.request_count(), 0);
 
     mock.json(item("i1", "10.0.0.6"));
     value_lists.delete_item("i1").send_json().await.unwrap();
