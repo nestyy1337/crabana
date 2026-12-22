@@ -12,6 +12,7 @@ use crate::{
     roles::Roles,
     security::Security,
     spaces::Spaces,
+    value_lists::ValueLists,
 };
 
 /// Whether a route is resolved inside the client's selected space.
@@ -92,6 +93,10 @@ impl Kibana {
 
     pub fn exceptions(&self) -> Exceptions<'_> {
         Exceptions(self)
+    }
+
+    pub fn value_lists(&self) -> ValueLists<'_> {
+        ValueLists(self)
     }
 
     pub fn cases(&self) -> Cases<'_> {

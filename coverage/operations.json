@@ -967,5 +967,187 @@
     "scope": "Global",
     "contract": "partial",
     "notes": "Same fields as creation; the required body ID must match the path before HTTP. Extensible fields are sent back unchanged."
+  },
+  {
+    "wrapper": "value_lists.create",
+    "method": "POST",
+    "path": "/api/lists",
+    "operation_id": "CreateList",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Typed name, description, value type, ID and metadata; an initial version, and the serializer options of 9.0 and 9.1, only as caller-supplied JSON.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:value_lists_items_imports_and_exception_references"
+    }
+  },
+  {
+    "wrapper": "value_lists.create_index",
+    "method": "POST",
+    "path": "/api/lists/index",
+    "operation_id": "CreateListIndex",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Deprecated upstream, but a space without the Security app opened still needs it. JSON acknowledgment.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:value_lists_items_imports_and_exception_references"
+    }
+  },
+  {
+    "wrapper": "value_lists.create_item",
+    "method": "POST",
+    "path": "/api/lists/items",
+    "operation_id": "CreateListItem",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Value, ID, metadata and refresh; wait_for refresh is not exposed.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:value_lists_items_imports_and_exception_references"
+    }
+  },
+  {
+    "wrapper": "value_lists.delete",
+    "method": "DELETE",
+    "path": "/api/lists",
+    "operation_id": "DeleteList",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Reference handling options; HTTP 409 when exception items refer to the list.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:value_lists_items_imports_and_exception_references"
+    }
+  },
+  {
+    "wrapper": "value_lists.delete_item",
+    "method": "DELETE",
+    "path": "/api/lists/items",
+    "operation_id": "DeleteListItem",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "By item ID, or by list and value through delete_value, which can match several items and fails for ip_range lists; wait_for refresh is not exposed.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:value_lists_items_imports_and_exception_references"
+    }
+  },
+  {
+    "wrapper": "value_lists.export_items",
+    "method": "POST",
+    "path": "/api/lists/items/_export",
+    "operation_id": "ExportListItems",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Streaming text, one value per line.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:value_lists_items_imports_and_exception_references"
+    }
+  },
+  {
+    "wrapper": "value_lists.find",
+    "method": "GET",
+    "path": "/api/lists/_find",
+    "operation_id": "FindLists",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Page size, filter and sorting. Pages are only reachable through pages() and items(), which pass Kibana's cursor along.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:value_lists_items_imports_and_exception_references"
+    }
+  },
+  {
+    "wrapper": "value_lists.find_items",
+    "method": "GET",
+    "path": "/api/lists/items/_find",
+    "operation_id": "FindListItems",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "One list with page size, filter and sorting. Pages are only reachable through pages() and items(), which pass Kibana's cursor along.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:value_lists_items_imports_and_exception_references"
+    }
+  },
+  {
+    "wrapper": "value_lists.get",
+    "method": "GET",
+    "path": "/api/lists",
+    "operation_id": "ReadList",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Core fields plus extensible JSON.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:value_lists_items_imports_and_exception_references"
+    }
+  },
+  {
+    "wrapper": "value_lists.get_item",
+    "method": "GET",
+    "path": "/api/lists/items",
+    "operation_id": "ReadListItem",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "By item ID, or up to 10,000 by list and value through get_value.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:value_lists_items_imports_and_exception_references"
+    }
+  },
+  {
+    "wrapper": "value_lists.import_items",
+    "method": "POST",
+    "path": "/api/lists/items/_import",
+    "operation_id": "ImportListItems",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Multipart text into an existing list, or a new one through import_new_list. Kibana writes the items after answering and reports no skipped lines, so refresh is not exposed. The serializer options of 9.0 and 9.1 are not modeled.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:value_lists_items_imports_and_exception_references"
+    }
+  },
+  {
+    "wrapper": "value_lists.index_status",
+    "method": "GET",
+    "path": "/api/lists/index",
+    "operation_id": "ReadListIndex",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Typed flags for both data streams.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:value_lists_items_imports_and_exception_references"
+    }
+  },
+  {
+    "wrapper": "value_lists.patch",
+    "method": "PATCH",
+    "path": "/api/lists",
+    "operation_id": "PatchList",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Name, description, metadata and concurrency token; no version number.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:value_lists_items_imports_and_exception_references"
+    }
+  },
+  {
+    "wrapper": "value_lists.patch_item",
+    "method": "PATCH",
+    "path": "/api/lists/items",
+    "operation_id": "PatchListItem",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Value, metadata, concurrency token and refresh; wait_for refresh is not exposed.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:value_lists_items_imports_and_exception_references"
+    }
   }
 ]

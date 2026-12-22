@@ -24,6 +24,7 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 - `Security::bulk_rule_action` enables, disables, deletes, duplicates, edits, runs or fills gaps of many rules, with a dry run. `RuleSelection` refuses a blank query, which Kibana reads as every rule.
 - `Security::set_alert_status_by_query`, `update_alert_tags` and `update_alert_assignees`, and `CloseReason` for closed alerts.
 - `Security::preview_rule`, `rule_tags`, `install_prebuilt_rules` and `prebuilt_rules_status`.
+- `Kibana::value_lists` manages the value lists that exception entries refer to, with import, export and cursor paging. `ValueList::reference` gives the reference for `Entry::List`.
 - `Fleet::reassign_agent_action` returns a trackable submission for one agent. `Fleet::wait_for_success` rejects dry runs, incomplete actions and partial failures.
 - `NewAgentPolicy::id` and `NewPackagePolicy::id` set stable IDs on creation.
 - `ResultExt::optional` maps only HTTP 404 to `None`. Exception entries and list references now support equality.

@@ -1,6 +1,7 @@
 //! Detection exception lists and items. `Single` lists are scoped to a Kibana
-//! space; `Agnostic` lists are shared across spaces. Referenced value-list
-//! contents are managed separately and are not included in exception exports.
+//! space; `Agnostic` lists are shared across spaces. The contents of referenced
+//! value lists are managed through [`value_lists`](crate::value_lists) and are
+//! not included in exception exports.
 //!
 //! Create lists and items from [`NewList`] and [`NewItem`]. Change existing ones
 //! through [`ExceptionList::edit`] and [`ExceptionItem::edit`], which start from

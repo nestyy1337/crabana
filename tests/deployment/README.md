@@ -24,6 +24,7 @@ Requirements: Linux x86_64, Docker with Compose v2, a Rust toolchain, uv, OpenSS
 | Fleet configuration | Agent and package policies, packages, outputs, agent status |
 | Roles and spaces | Global role administration, space privileges, space CRUD |
 | Exceptions | List and item CRUD, concurrency conflicts, space isolation, shared lists, pagination, duplicate, import, export, rule associations |
+| Value lists | List and item CRUD, cursor paging with several lists, import, export, references from exception items |
 | Enrollment keys | Create with expiry, list, paginate, revoke |
 | Agent operations | Bulk tags, dry runs, reassignment across two agents with partial failure, diagnostics download, upgrade rejection |
 | TLS and permissions | Untrusted CA rejected, Basic and API key identities, denied writes and cross-space access |

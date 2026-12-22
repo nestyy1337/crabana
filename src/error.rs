@@ -250,6 +250,7 @@ pub(crate) fn body_message(body: &str) -> Option<String> {
 
 /// Most of Kibana sends `message` as a string. The detection engine also sends a
 /// list of validation failures, and `{"errors": [...]}` for a failed rule preview.
+/// Deleting a value list that is in use sends `{"error": {"message": "..."}}`.
 fn message_text(message: &Value) -> Option<String> {
     match message {
         Value::String(text) => Some(text.clone()),
@@ -257,7 +258,9 @@ fn message_text(message: &Value) -> Option<String> {
             let messages: Vec<String> = messages.iter().filter_map(message_text).collect();
             (!messages.is_empty()).then(|| messages.join("; "))
         }
-        Value::Object(object) => message_text(object.get("errors")?),
+        Value::Object(object) => ["errors", "error", "message"]
+            .iter()
+            .find_map(|key| message_text(object.get(*key)?)),
         _ => None,
     }
 }
