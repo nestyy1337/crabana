@@ -433,6 +433,15 @@ async fn fleet_agent_bulk_actions_and_diagnostics() {
             .await
             .unwrap();
         assert!(matches!(preview, BulkActionResult::DryRun { count: 1 }));
+
+        let everyone = fleet
+            .bulk_unenroll_agents(AgentSelection::all())
+            .dry_run(true)
+            .send_json()
+            .await
+            .unwrap();
+        // The runner enrolls a Fleet Server and two agents.
+        assert!(matches!(everyone, BulkActionResult::DryRun { count: 3 }));
     }
     assert_eq!(
         fleet
@@ -458,7 +467,18 @@ async fn fleet_agent_bulk_actions_and_diagnostics() {
         .json()
         .await
         .unwrap();
-    successful_action(&wait_for_action(&client, task).await);
+    let tagged = wait_for_action(&client, task).await;
+    successful_action(&tagged);
+    let recent = fleet
+        .agent_action_status()
+        .latest(3600)
+        .send_json()
+        .await
+        .unwrap();
+    assert!(
+        recent.items.iter().any(|a| a.action_id == tagged.action_id),
+        "an action from the last hour"
+    );
     assert!(
         agent_tags(&client, &agent_id)
             .await

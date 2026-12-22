@@ -11,7 +11,12 @@
 //!
 //! Kibana pages by offset, so concurrent changes can skip or repeat items, and
 //! most collections refuse to page past 10,000 results. These checks do not
-//! give a consistent snapshot.
+//! give a consistent snapshot. Agents are the exception: on Kibana 9.1 and
+//! later, a fleet too large for offsets is read through a cursor, see
+//! [`Fleet::find_agents`](crate::fleet::Fleet::find_agents). Such a stream
+//! requests the first page twice and stops after a page that is not full. If the
+//! last page a bounded one may read is full, it sends one more request to find
+//! out whether any agents remain.
 //!
 //! Streams fetch pages as they are polled. Dropping a stream stops further
 //! requests. Starting a stream overrides a builder's selected page, but keeps
@@ -53,7 +58,7 @@ pub trait Page {
     fn items(&self) -> &[Self::Item];
     fn into_items(self) -> Vec<Self::Item>;
 
-    /// The page number Kibana reports, if the page carries one.
+    /// The page's one-based number, if it carries one.
     fn number(&self) -> Option<u32> {
         None
     }
@@ -148,10 +153,38 @@ impl<T> Page for FleetPage<T> {
 pub(crate) trait Paged<'a>: Clone + Send + 'a {
     type Page: Page + Send + 'a;
 
-    fn with_page(self, page: u32) -> Self;
     // Boxed rather than `impl Future`: Rust 1.88 cannot prove the lifetime bounds
     // of the unboxed future inside the page stream (rust-lang/rust#100013).
-    fn fetch(self) -> BoxFuture<'a, Result<Self::Page>>;
+    fn fetch(self, page: u32) -> BoxFuture<'a, Result<Self::Page>>;
+
+    /// The builder for the page after `previous`. Offset paging needs only the
+    /// page number; a collection read through a cursor takes it from `previous`.
+    fn after(self, _previous: &Self::Page) -> Self {
+        self
+    }
+
+    /// Whether anything follows `page`, given all the items `seen` so far.
+    fn remaining(&self, page: &Self::Page, seen: u64) -> Remaining {
+        Remaining::by_total(page, seen)
+    }
+}
+
+/// What a page says about the ones after it.
+pub(crate) enum Remaining {
+    None,
+    Some,
+    /// Only the next page shows whether there is more.
+    Unknown,
+}
+
+impl Remaining {
+    pub(crate) fn by_total(page: &impl Page, seen: u64) -> Self {
+        if seen < page.total() {
+            Self::Some
+        } else {
+            Self::None
+        }
+    }
 }
 
 /// Where a traversal stands.
@@ -161,6 +194,12 @@ enum Cursor<B> {
         builder: B,
         page: u32,
         seen: u64,
+    },
+    /// The page limit was reached, and only an empty `page` would show that
+    /// nothing remains.
+    AtLimit {
+        builder: B,
+        page: u32,
     },
     /// More pages remain, but the page limit was reached.
     Limited,
@@ -187,20 +226,25 @@ async fn next_page<'a, B: Paged<'a>>(
     cursor: Cursor<B>,
     max_pages: Option<u32>,
 ) -> Result<Option<(B::Page, Cursor<B>)>> {
+    let limit = Error::PageLimit {
+        max_pages: max_pages.unwrap_or_default(),
+    };
     let (builder, page, seen) = match cursor {
         Cursor::Next {
             builder,
             page,
             seen,
         } => (builder, page, seen),
-        Cursor::Limited => {
-            return Err(Error::PageLimit {
-                max_pages: max_pages.unwrap_or_default(),
-            });
+        Cursor::AtLimit { builder, page } => {
+            if builder.fetch(page).await?.items().is_empty() {
+                return Ok(None);
+            }
+            return Err(limit);
         }
+        Cursor::Limited => return Err(limit),
         Cursor::Done => return Ok(None),
     };
-    let result = builder.clone().with_page(page).fetch().await?;
+    let result = builder.clone().fetch(page).await?;
     if let Some(returned) = result.number().filter(|&returned| returned != page) {
         return Err(Error::UnexpectedPage {
             requested: page,
@@ -209,15 +253,20 @@ async fn next_page<'a, B: Paged<'a>>(
     }
     let count = result.items().len() as u64;
     let seen = seen.saturating_add(count);
-    let next = match page.checked_add(1) {
-        _ if count == 0 || seen >= result.total() => Cursor::Done,
-        _ if max_pages.is_some_and(|max| page >= max) => Cursor::Limited,
-        Some(page) => Cursor::Next {
-            builder,
+    let at_limit = max_pages.is_some_and(|max| page >= max);
+    let next = match (builder.remaining(&result, seen), page.checked_add(1)) {
+        _ if count == 0 => Cursor::Done,
+        (Remaining::None, _) => Cursor::Done,
+        (_, Some(page)) if !at_limit => Cursor::Next {
+            builder: builder.after(&result),
             page,
             seen,
         },
-        None => Cursor::Limited,
+        (Remaining::Unknown, Some(page)) => Cursor::AtLimit {
+            builder: builder.after(&result),
+            page,
+        },
+        _ => Cursor::Limited,
     };
     Ok(Some((result, next)))
 }
@@ -236,22 +285,25 @@ where
 }
 
 /// Adds `pages()` and `items()` to a builder whose `page` setter starts at one.
+/// `@streams` adds them to a builder that implements [`Paged`] itself.
 macro_rules! paginated {
     ($($name:ident => $page:ty),* $(,)?) => {$(
         impl<'a> $crate::pagination::Paged<'a> for $name<'a> {
             type Page = $page;
 
-            fn with_page(self, page: u32) -> Self {
-                self.page(page)
-            }
-
-            fn fetch(self) -> ::futures_util::future::BoxFuture<'a, $crate::Result<$page>> {
-                ::std::boxed::Box::pin(async move { self.send().await?.json().await })
+            fn fetch(
+                self,
+                page: u32,
+            ) -> ::futures_util::future::BoxFuture<'a, $crate::Result<$page>> {
+                ::std::boxed::Box::pin(async move { self.page(page).send_json().await })
             }
         }
 
+        $crate::pagination::paginated!(@streams $name => $page);
+    )*};
+    (@streams $name:ident => $page:ty) => {
         impl<'a> $name<'a> {
-            /// Streams every page from the first, one request per page.
+            /// Streams every page from the first, requesting each when it is polled.
             /// Any page set on this builder is ignored.
             pub fn pages(self) -> ::futures_util::stream::BoxStream<'a, $crate::Result<$page>> {
                 $crate::pagination::pages(self, None)
@@ -288,6 +340,6 @@ macro_rules! paginated {
                 $crate::pagination::items(self, Some(max_pages))
             }
         }
-    )*};
+    };
 }
 pub(crate) use paginated;

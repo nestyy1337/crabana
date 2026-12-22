@@ -248,14 +248,17 @@ impl AgentActionStatuses<'_> {
         Self(self.0.positive_param("perPage", per_page))
     }
 
-    /// Only actions created after this ISO 8601 time.
+    /// Only actions created in the 24 hours from this ISO 8601 time. Kibana
+    /// ignores [`latest`](Self::latest) for agent actions when this is set.
     pub fn date(self, date: &str) -> Self {
         Self(self.0.param("date", date))
     }
 
-    /// Only actions from the last `seconds`.
+    /// Only actions from the last `seconds`, without policy changes. Zero turns
+    /// this filter off.
     pub fn latest(self, seconds: u32) -> Self {
-        Self(self.0.param("latest", seconds))
+        // The parameter is in milliseconds, which the OpenAPI document does not say.
+        Self(self.0.param("latest", u64::from(seconds) * 1000))
     }
 
     /// How many recent errors to include per action.

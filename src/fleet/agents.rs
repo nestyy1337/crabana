@@ -1,9 +1,15 @@
 //! Enrolled agents and the actions submitted to them.
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::{Fleet, FleetPage, Item};
-use crate::{Scope, http::Method, pagination::paginated, request::endpoint};
+use crate::{
+    Request, Result, Scope,
+    http::Method,
+    pagination::{Paged, Remaining, paginated},
+    request::{endpoint, is_blank_query},
+};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[non_exhaustive]
@@ -96,11 +102,36 @@ impl From<StatusBody> for AgentStatusSummary {
 }
 
 /// An explicit ID set or a Fleet KQL query. A query can select many agents.
+///
+/// Kibana reads a blank query as every agent, so an unset variable could
+/// unenroll a whole fleet. Bulk actions therefore refuse one with
+/// [`Error::InvalidRequest`](crate::Error::InvalidRequest) before HTTP; use
+/// [`all`](Self::all) to select every agent deliberately.
 #[derive(Clone, Debug, Serialize)]
 #[serde(untagged)]
 pub enum AgentSelection {
     Ids(Vec<String>),
     Query(String),
+}
+
+impl AgentSelection {
+    /// Every active agent visible in the client's space. Builders with
+    /// `include_inactive` can add the inactive ones.
+    pub fn all() -> Self {
+        Self::Query("*:*".into())
+    }
+
+    fn apply(self, request: Request<'_>) -> Request<'_> {
+        let blank = matches!(&self, Self::Query(query) if is_blank_query(query));
+        let request = request.field("agents", self);
+        if blank {
+            return request.invalid(
+                "a blank agent query selects every agent; use AgentSelection::all() for that"
+                    .into(),
+            );
+        }
+        request
+    }
 }
 
 /// Submission does not prove completion. Follow an action ID through
@@ -135,6 +166,23 @@ pub enum DiagnosticMetric {
 }
 
 impl<'a> Fleet<'a> {
+    /// One page of agents. Kibana refuses a page whose number times size is
+    /// above 10,000.
+    ///
+    /// When the last page would be refused, the streams, such as
+    /// [`FindAgents::items`], ask for the first page again and read the rest
+    /// through a cursor over a point-in-time snapshot. This needs Kibana 9.1 or
+    /// later; on older versions the stream fails at the limit, so narrow the
+    /// query with [`FindAgents::kuery`]. While reading through a cursor:
+    ///
+    /// - No more than five minutes may pass between two pages.
+    /// - Kibana computes `status` anew for each page. An agent that stops
+    ///   matching before its page is read is left out. This also happens without
+    ///   a `status` filter, because Kibana leaves out inactive agents unless
+    ///   [`FindAgents::show_inactive`] is set.
+    /// - Keep the default sort. Kibana fails with HTTP 400 at an agent without a
+    ///   value for the sort field, such as `last_checkin` on one that never
+    ///   checked in.
     pub fn find_agents(&self) -> FindAgents<'a> {
         FindAgents(
             self.0
@@ -236,40 +284,31 @@ impl<'a> Fleet<'a> {
         policy_id: &str,
     ) -> BulkReassignAgents<'a> {
         BulkReassignAgents(
-            self.0
-                .request(
+            agents
+                .apply(self.0.request(
                     Method::POST,
                     Scope::Space,
                     &["api", "fleet", "agents", "bulk_reassign"],
-                )
-                .field("agents", agents)
+                ))
                 .nonempty("policy_id", policy_id)
                 .field("policy_id", policy_id),
         )
     }
 
     pub fn bulk_unenroll_agents(&self, agents: AgentSelection) -> BulkUnenrollAgents<'a> {
-        BulkUnenrollAgents(
-            self.0
-                .request(
-                    Method::POST,
-                    Scope::Space,
-                    &["api", "fleet", "agents", "bulk_unenroll"],
-                )
-                .field("agents", agents),
-        )
+        BulkUnenrollAgents(agents.apply(self.0.request(
+            Method::POST,
+            Scope::Space,
+            &["api", "fleet", "agents", "bulk_unenroll"],
+        )))
     }
 
     pub fn bulk_update_agent_tags(&self, agents: AgentSelection) -> BulkUpdateAgentTags<'a> {
-        BulkUpdateAgentTags(
-            self.0
-                .request(
-                    Method::POST,
-                    Scope::Space,
-                    &["api", "fleet", "agents", "bulk_update_agent_tags"],
-                )
-                .field("agents", agents),
-        )
+        BulkUpdateAgentTags(agents.apply(self.0.request(
+            Method::POST,
+            Scope::Space,
+            &["api", "fleet", "agents", "bulk_update_agent_tags"],
+        )))
     }
 
     pub fn bulk_upgrade_agents(
@@ -278,13 +317,12 @@ impl<'a> Fleet<'a> {
         version: &str,
     ) -> BulkUpgradeAgents<'a> {
         BulkUpgradeAgents(
-            self.0
-                .request(
+            agents
+                .apply(self.0.request(
                     Method::POST,
                     Scope::Space,
                     &["api", "fleet", "agents", "bulk_upgrade"],
-                )
-                .field("agents", agents)
+                ))
                 .nonempty("version", version)
                 .field("version", version),
         )
@@ -294,15 +332,11 @@ impl<'a> Fleet<'a> {
         &self,
         agents: AgentSelection,
     ) -> BulkRequestAgentDiagnostics<'a> {
-        BulkRequestAgentDiagnostics(
-            self.0
-                .request(
-                    Method::POST,
-                    Scope::Space,
-                    &["api", "fleet", "agents", "bulk_request_diagnostics"],
-                )
-                .field("agents", agents),
-        )
+        BulkRequestAgentDiagnostics(agents.apply(self.0.request(
+            Method::POST,
+            Scope::Space,
+            &["api", "fleet", "agents", "bulk_request_diagnostics"],
+        )))
     }
 }
 
@@ -372,6 +406,16 @@ endpoint! {
 }
 
 impl FindAgents<'_> {
+    /// Includes inactive agents. Kibana still leaves out unenrolled ones unless
+    /// the query names them, as `status:*` does:
+    ///
+    /// ```no_run
+    /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
+    /// let every_agent = client.fleet().find_agents().show_inactive(true).kuery("status:*");
+    /// # every_agent.send().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn show_inactive(self, show: bool) -> Self {
         Self(self.0.param("showInactive", show))
     }
@@ -408,12 +452,21 @@ endpoint! {
 }
 
 impl UnenrollAgent<'_> {
-    /// Removes the agent immediately instead of waiting for it to acknowledge.
+    /// Skips Kibana's checks, such as the one that refuses to unenroll an agent
+    /// from a managed policy. The agent is still told to unenroll and stays
+    /// active until it acknowledges; use [`revoke`](Self::revoke) to remove it
+    /// immediately.
     pub fn force(self, force: bool) -> Self {
         Self(self.0.field("force", force))
     }
 
-    /// Revokes the agent's API keys.
+    /// Marks the agent unenrolled immediately, without waiting for it to
+    /// acknowledge, and revokes its API keys.
+    ///
+    /// The agent's key for a remote Elasticsearch output usually stays valid.
+    /// Kibana does not revoke it, and Fleet Server does so only if the agent
+    /// checks in within about 15 minutes, while its revoked access key is still
+    /// cached. Revoke that key on the remote cluster yourself.
     pub fn revoke(self, revoke: bool) -> Self {
         Self(self.0.field("revoke", revoke))
     }
@@ -440,12 +493,17 @@ endpoint! {
 }
 
 impl BulkUnenrollAgents<'_> {
-    /// Removes agents immediately instead of waiting for them to acknowledge.
+    /// Skips Kibana's checks, such as the one that refuses to unenroll agents
+    /// from a managed policy. Agents are still told to unenroll and stay active
+    /// until they acknowledge; use [`revoke`](Self::revoke) to remove them
+    /// immediately.
     pub fn force(self, force: bool) -> Self {
         Self(self.0.field("force", force))
     }
 
-    /// Revokes the agents' API keys.
+    /// Marks the agents unenrolled immediately, without waiting for them to
+    /// acknowledge, and revokes their API keys, except those for remote
+    /// Elasticsearch outputs: see [`UnenrollAgent::revoke`].
     pub fn revoke(self, revoke: bool) -> Self {
         Self(self.0.field("revoke", revoke))
     }
@@ -507,4 +565,72 @@ include_inactive_setter!(
 );
 upgrade_setters!(UpgradeAgent, BulkUpgradeAgents);
 diagnostics_setters!(RequestAgentDiagnostics, BulkRequestAgentDiagnostics);
-paginated!(FindAgents => FleetPage<Agent>);
+paginated!(@streams FindAgents => FleetPage<Agent>);
+
+/// Kibana refuses an offset page whose number times size is above this, even
+/// when fewer agents remain.
+const OFFSET_LIMIT: u64 = 10_000;
+
+/// How long Elasticsearch keeps the snapshot between two pages. A caller that
+/// takes longer over one page gets an error for the next.
+const SNAPSHOT_KEEP_ALIVE: &str = "5m";
+
+impl<'a> Paged<'a> for FindAgents<'a> {
+    type Page = FleetPage<Agent>;
+
+    /// Reads by offset unless the first page shows that offsets cannot reach the
+    /// last one, then starts again on a point-in-time snapshot. Kibana 8.19 and
+    /// 9.0 have no snapshots and reject the parameters. They also never return
+    /// a cursor, so they keep offsets and fail at the limit.
+    fn fetch(self, page: u32) -> BoxFuture<'a, Result<Self::Page>> {
+        Box::pin(async move {
+            if self.0.has_param("pitId") {
+                let mut result = self.send_json().await?;
+                // Kibana does not number snapshot pages.
+                result.page = page;
+                return Ok(result);
+            }
+
+            let result = self.clone().page(page).send_json().await?;
+            let per_page = u64::from(result.per_page.max(1));
+            let last_page_end = result.total.div_ceil(per_page) * per_page;
+            if page > 1 || last_page_end <= OFFSET_LIMIT || result.next_search_after.is_none() {
+                return Ok(result);
+            }
+
+            let snapshot = self
+                .0
+                .param("page", page)
+                .param("openPit", true)
+                .param("pitKeepAlive", SNAPSHOT_KEEP_ALIVE);
+            Self(snapshot).send_json().await
+        })
+    }
+
+    fn after(self, previous: &Self::Page) -> Self {
+        // Kibana returns both with every page that has agents, or neither for offsets.
+        let (Some(snapshot), Some(cursor)) = (&previous.pit, &previous.next_search_after) else {
+            return self;
+        };
+        Self(
+            self.0
+                .without_param("page")
+                .param("pitKeepAlive", SNAPSHOT_KEEP_ALIVE)
+                .param("pitId", snapshot)
+                .param("searchAfter", cursor),
+        )
+    }
+
+    fn remaining(&self, page: &Self::Page, seen: u64) -> Remaining {
+        if page.pit.is_none() {
+            return Remaining::by_total(page, seen);
+        }
+        // Agents start and stop matching while the snapshot is read, before and
+        // after the cursor, so the total does not show the end.
+        if page.items.len() as u64 >= u64::from(page.per_page) {
+            Remaining::Unknown
+        } else {
+            Remaining::None
+        }
+    }
+}

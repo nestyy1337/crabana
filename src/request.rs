@@ -170,9 +170,16 @@ impl<'a> Request<'a> {
 
     /// Sets a query parameter, replacing an earlier value with the same key.
     #[allow(clippy::needless_pass_by_value)]
-    pub(crate) fn param(mut self, key: &str, value: impl ToString) -> Self {
+    pub(crate) fn param(self, key: &str, value: impl ToString) -> Self {
+        self.without_param(key).append_param(key, value)
+    }
+
+    pub(crate) fn has_param(&self, key: &str) -> bool {
+        self.query.iter().any(|(k, _)| k == key)
+    }
+
+    pub(crate) fn without_param(mut self, key: &str) -> Self {
         self.query.retain(|(k, _)| k != key);
-        self.query.push((key.to_owned(), value.to_string()));
         self
     }
 
@@ -293,6 +300,14 @@ impl fmt::Debug for Request<'_> {
             .field("query_keys", &query)
             .finish_non_exhaustive()
     }
+}
+
+/// Whether Kibana ignores `query`, which then selects everything. JavaScript's
+/// `trim` also removes a byte order mark, which a query read from a file can have.
+pub(crate) fn is_blank_query(query: &str) -> bool {
+    query
+        .trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+        .is_empty()
 }
 
 fn path(space: Option<&str>, segments: &[&str]) -> Result<String> {
