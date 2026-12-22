@@ -8,7 +8,10 @@ use crabana::{
         Comment, Entry, ItemSelector, ListSelector, NamespaceType, NewItem, NewList, Operator,
         OsType,
     },
-    fleet::{NewAgentPolicy, NewPackagePolicy, PackageRef},
+    fleet::{
+        FleetPage, NewAgentDownloadSource, NewAgentPolicy, NewFleetServerHost, NewOutput,
+        NewPackagePolicy, Output, PackageRef,
+    },
     http::{Certificate, Credentials, Method, TransportBuilder, Url},
     pagination::TryStreamExt,
     poll::{self, PollOptions},
@@ -986,6 +989,20 @@ async fn fleet_policy_and_integration_lifecycle() {
         assert_eq!(attached.package.name, "system");
         assert_eq!(attached.id, format!("krs-integration-{space_id}"));
         assert!(attached.version.is_some());
+
+        let preview = fleet
+            .preview_package_policy_upgrade([&attached.id])
+            .send_json()
+            .await?;
+        assert!(!preview[0].has_errors, "{preview:?}");
+        assert_eq!(preview[0].diff.len(), 2);
+        let upgraded = fleet
+            .upgrade_package_policies([&attached.id])
+            .send_json()
+            .await?;
+        assert_eq!(upgraded[0].id, attached.id);
+        assert!(upgraded[0].success, "{upgraded:?}");
+
         let simplified = fleet
             .get_package_policy(&attached.id)
             .simplified()
@@ -1368,4 +1385,102 @@ async fn value_lists_items_imports_and_exception_references() {
     let cleanup = root.spaces().delete(&space_id).send().await;
     result.unwrap();
     cleanup.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires a dedicated live Kibana deployment"]
+async fn fleet_outputs_hosts_download_sources_and_uninstall_tokens() {
+    let client = client();
+    let fleet = client.fleet();
+    fleet.setup().send().await.unwrap();
+    // These resources are shared by every space, so each run needs its own IDs.
+    let id = uuid::Uuid::new_v4().to_string();
+
+    let result: Result<()> = async {
+        let definition = NewOutput::elasticsearch(&id, ["https://output.example:9200"])
+            .id(&id)
+            .field("config_yaml", "bulk_max_size: 50")?
+            .field("preset", "custom")?;
+        let output = fleet.create_output(&definition).send_json().await?.item;
+        fleet
+            .update_output(&output)
+            .hosts(["https://changed.example:9200"])
+            .send()
+            .await?;
+        let output = fleet.get_output(&id).send_json().await?.item;
+        assert_eq!(output.hosts, ["https://changed.example:9200"]);
+        assert_eq!(
+            output.extra["preset"], "custom",
+            "left alone without a type"
+        );
+
+        let listed = fleet.list_outputs().send().await?;
+        let listed: FleetPage<Output> = listed.json_as().await?;
+        assert!(listed.items.iter().any(|output| output.id == id));
+        assert_eq!(fleet.output_health(&id).send_json().await?.state, "UNKNOWN");
+
+        let definition = NewFleetServerHost::new(&id, ["https://fleet.example:8220"]).id(&id);
+        let host = fleet
+            .create_fleet_server_host(&definition)
+            .send_json()
+            .await?
+            .item;
+        fleet
+            .update_fleet_server_host(&host)
+            .host_urls(["https://changed.example:8220"])
+            .send()
+            .await?;
+        let host = fleet.get_fleet_server_host(&id).send_json().await?.item;
+        assert_eq!(host.host_urls, ["https://changed.example:8220"]);
+        assert_eq!(host.name, id);
+        let hosts = fleet.list_fleet_server_hosts().send_json().await?;
+        assert!(hosts.items.iter().any(|host| host.id == id));
+
+        let definition = NewAgentDownloadSource::new(&id, "https://mirror.example/").id(&id);
+        let mut source = fleet
+            .create_agent_download_source(&definition)
+            .send_json()
+            .await?
+            .item;
+        source.host = "https://changed.example/".into();
+        fleet.update_agent_download_source(&source).send().await?;
+        let source = fleet.get_agent_download_source(&id).send_json().await?.item;
+        assert_eq!(source.host, "https://changed.example/");
+        let sources = fleet.list_agent_download_sources().send_json().await?;
+        assert!(sources.items.iter().any(|source| source.id == id));
+
+        let policy = NewAgentPolicy::new(&id, "default").id(&id);
+        fleet.create_agent_policy(&policy).send().await?;
+        let tokens = fleet
+            .find_uninstall_tokens()
+            .policy_id(&id)
+            .per_page(5)
+            .send_json()
+            .await?;
+        assert_eq!(tokens.items[0].policy_id, id);
+        let token = fleet
+            .get_uninstall_token(&tokens.items[0].id)
+            .send_json()
+            .await?
+            .item;
+        assert!(!token.token.is_empty(), "uninstall token is empty");
+        Ok(())
+    }
+    .await;
+
+    // Each deletion runs even if a request above failed, and all must succeed.
+    let cleanup = [
+        fleet.delete_agent_policy(&id).send().await.map(drop),
+        fleet.delete_output(&id).send().await.map(drop),
+        fleet.delete_fleet_server_host(&id).send().await.map(drop),
+        fleet
+            .delete_agent_download_source(&id)
+            .send()
+            .await
+            .map(drop),
+    ];
+    result.unwrap();
+    for deleted in cleanup {
+        deleted.unwrap();
+    }
 }

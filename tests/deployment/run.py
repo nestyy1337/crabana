@@ -30,10 +30,12 @@ SCENARIOS = {
         "exception_lists_items_roundtrip_conflicts_and_spaces",
         "value_lists_items_imports_and_exception_references",
         "fleet_enrollment_key_lifecycle_and_pagination",
+        "fleet_outputs_hosts_download_sources_and_uninstall_tokens",
     ],
     "deployment": [
         "tls_authentication_and_space_permissions",
         "pagination_returns_all_owned_rules",
+        "fleet_output_secrets_survive_unrelated_changes",
         "fleet_agent_bulk_actions_and_diagnostics",
         "agent_policy_delivery_ingestion_reassignment_and_unenrollment",
     ],

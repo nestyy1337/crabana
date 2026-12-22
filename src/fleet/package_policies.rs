@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{Fleet, FleetPage, Item};
-use crate::{Scope, http::Method, pagination::paginated, request::endpoint};
+use crate::{Request, Scope, http::Method, pagination::paginated, request::endpoint};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -387,6 +387,48 @@ impl NewPackagePolicy {
     }
 }
 
+/// The outcome for one policy of [`Fleet::upgrade_package_policies`].
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[non_exhaustive]
+pub struct PackagePolicyUpgrade {
+    pub id: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    pub success: bool,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// What [`Fleet::preview_package_policy_upgrade`] would change in one policy.
+///
+/// `Debug` output omits the policies, whose variables can hold credentials.
+#[derive(Clone, Deserialize, Serialize)]
+#[non_exhaustive]
+pub struct PackagePolicyUpgradePreview {
+    #[serde(default)]
+    pub name: Option<String>,
+    /// The current configuration does not fit the new version, for example
+    /// because it lacks a new required variable. The upgrade would fail.
+    #[serde(rename = "hasErrors")]
+    pub has_errors: bool,
+    /// The policy now and as proposed. The proposed one can have `errors`.
+    #[serde(default)]
+    pub diff: Vec<Value>,
+    /// Fields such as `agent_diff`, and `statusCode` and `body` for a policy
+    /// that could not be compared.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+impl fmt::Debug for PackagePolicyUpgradePreview {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PackagePolicyUpgradePreview")
+            .field("name", &self.name)
+            .field("has_errors", &self.has_errors)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'a> Fleet<'a> {
     pub fn find_package_policies(&self) -> FindPackagePolicies<'a> {
         FindPackagePolicies(self.0.request(
@@ -471,6 +513,47 @@ impl<'a> Fleet<'a> {
         })
     }
 
+    /// Upgrades package policies to the installed version of their package.
+    /// Install that version first with [`Self::install_package`]. An empty ID
+    /// list fails before HTTP.
+    ///
+    /// If one policy fails, Kibana answers with that policy's error alone, such
+    /// as HTTP 404 for an unknown ID, even though others may have been upgraded.
+    /// [`Self::preview_package_policy_upgrade`] finds conflicts first.
+    pub fn upgrade_package_policies<I, S>(&self, ids: I) -> UpgradePackagePolicies<'a>
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        UpgradePackagePolicies(policy_ids(
+            self.0.request(
+                Method::POST,
+                Scope::Space,
+                &["api", "fleet", "package_policies", "upgrade"],
+            ),
+            ids,
+        ))
+    }
+
+    /// Compares each package policy with its form after an upgrade to the
+    /// installed version of its package, without changing it. Kibana documents a
+    /// `packageVersion` option but ignores it. An unknown ID fails the whole
+    /// request with HTTP 404, and an empty ID list fails before HTTP.
+    pub fn preview_package_policy_upgrade<I, S>(&self, ids: I) -> PreviewPackagePolicyUpgrade<'a>
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        PreviewPackagePolicyUpgrade(policy_ids(
+            self.0.request(
+                Method::POST,
+                Scope::Space,
+                &["api", "fleet", "package_policies", "upgrade", "dryrun"],
+            ),
+            ids,
+        ))
+    }
+
     pub fn delete_package_policy(&self, id: &str) -> DeletePackagePolicy<'a> {
         DeletePackagePolicy(self.0.request(
             Method::DELETE,
@@ -478,6 +561,18 @@ impl<'a> Fleet<'a> {
             &["api", "fleet", "package_policies", id],
         ))
     }
+}
+
+fn policy_ids<I, S>(request: Request<'_>, ids: I) -> Request<'_>
+where
+    I: IntoIterator<Item = S>,
+    S: Into<String>,
+{
+    let ids: Vec<String> = ids.into_iter().map(Into::into).collect();
+    if ids.is_empty() {
+        return request.invalid("an upgrade needs at least one package policy ID".into());
+    }
+    request.field("packagePolicyIds", ids)
 }
 
 endpoint! {
@@ -511,6 +606,16 @@ endpoint! {
 endpoint! {
     /// `PUT /api/fleet/package_policies/{packagePolicyId}`
     UpdatePackagePolicy => Item<PackagePolicy>
+}
+
+endpoint! {
+    /// `POST /api/fleet/package_policies/upgrade`
+    UpgradePackagePolicies => Vec<PackagePolicyUpgrade>
+}
+
+endpoint! {
+    /// `POST /api/fleet/package_policies/upgrade/dryrun`
+    PreviewPackagePolicyUpgrade => Vec<PackagePolicyUpgradePreview>
 }
 
 endpoint! {

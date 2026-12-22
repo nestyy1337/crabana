@@ -4,7 +4,8 @@ use crabana::{
     exceptions::{Entry, ListSelector, NewItem, NewList, Operator},
     fleet::{
         ActionStatus, AgentActionStatus, AgentSelection, BulkActionResult, BulkUpdateAgentTags,
-        NewAgentPolicy, NewPackagePolicy, PackageRef, PolicyInput, PolicyStream, UploadStatus,
+        NewAgentPolicy, NewOutput, NewPackagePolicy, PackageRef, PolicyInput, PolicyStream,
+        UploadStatus,
     },
     http::{Certificate, Credentials, StatusCode, TransportBuilder, Url},
     poll::{PollOptions, WaitOutcome},
@@ -516,6 +517,33 @@ async fn fleet_agent_bulk_actions_and_diagnostics() {
             .await
             .contains(&"owned-fixture".to_owned())
     );
+    let in_use = fleet.agent_tags().send_json().await.unwrap();
+    assert!(in_use.items.contains(&"owned-fixture".to_owned()));
+
+    let peer = fleet
+        .update_agent(&peer_id)
+        .tags(["krs-single"])
+        .send_json()
+        .await
+        .unwrap()
+        .item;
+    assert_eq!(peer.tag_list(), ["krs-single"]);
+
+    let cleared = fleet
+        .update_agent(&peer_id)
+        .tags(Vec::<String>::new())
+        .send_json()
+        .await
+        .unwrap()
+        .item;
+    assert_eq!(cleared.tag_list(), [""; 0]);
+
+    let unknown = fleet
+        .delete_agent("krs-no-such-agent")
+        .send()
+        .await
+        .unwrap_err();
+    assert!(unknown.is_not_found());
 
     let target = fleet
         .get_agent_policy("fixture-agent-target")
@@ -644,6 +672,123 @@ async fn fleet_agent_bulk_actions_and_diagnostics() {
             .await
             .contains(&"owned-fixture".to_owned())
     );
+}
+
+/// Kibana stores output secrets only once a Fleet Server is running, so the
+/// scenarios that run before the Agents cannot check this.
+#[tokio::test]
+#[ignore = "requires the disposable deployment runner with a real Agent"]
+async fn fleet_output_secrets_survive_unrelated_changes() {
+    let client = admin();
+    let fleet = client.fleet();
+    let id = uuid::Uuid::new_v4().to_string();
+    let plain_id = uuid::Uuid::new_v4().to_string();
+
+    let result: Result<()> = async {
+        let definition = NewOutput::new("kafka", &id, ["kafka.example:9092"])
+            .id(&id)
+            .field("topic", "logs")?
+            .field("auth_type", "user_pass")?
+            .field("username", "shipper")?
+            .field("ssl", json!({"certificate": "public"}))?
+            .field("secrets", json!({"password": "one", "ssl": {"key": "two"}}))?;
+        let output = fleet.create_output(&definition).send_json().await?.item;
+        let stored = output.extra["secrets"].clone();
+        assert!(stored["password"]["id"].is_string(), "{stored}");
+
+        let update = fleet.update_output(&output).field("topic", "changed");
+        update.send().await?;
+        let output = fleet.get_output(&id).send_json().await?.item;
+        assert_eq!(output.extra["topic"], "changed");
+        assert_eq!(output.extra["secrets"], stored);
+        assert_eq!(output.extra["username"], "shipper");
+        assert_eq!(output.extra["ssl"]["certificate"], "public");
+
+        let secrets = json!({"ssl": {"key": "three"}});
+        let update = fleet.update_output(&output).field("secrets", secrets);
+        update.send().await?;
+        let output = fleet.get_output(&id).send_json().await?.item;
+        let changed = &output.extra["secrets"];
+        assert_eq!(changed["password"], stored["password"]);
+        assert!(changed["ssl"]["key"]["id"].is_string(), "{changed}");
+        assert_ne!(changed["ssl"]["key"], stored["ssl"]["key"]);
+        assert_eq!(output.extra["username"], "shipper");
+
+        // The same with a login that is not stored as a secret.
+        let definition = NewOutput::new("kafka", &plain_id, ["kafka.example:9092"])
+            .id(&plain_id)
+            .field("topic", "logs")?
+            .field("auth_type", "user_pass")?
+            .field("username", "shipper")?
+            .field("password", "one")?
+            .field("sasl", json!({"mechanism": "SCRAM-SHA-256"}))?
+            .field("ssl", json!({"certificate": "public"}))?;
+        let output = fleet.create_output(&definition).send_json().await?.item;
+        let update = fleet.update_output(&output).field("topic", "changed");
+        update.send().await?;
+        let output = fleet.get_output(&plain_id).send_json().await?.item;
+        assert_eq!(output.extra["username"], "shipper");
+        assert_eq!(output.extra["password"], "one");
+        assert_eq!(output.extra["sasl"]["mechanism"], "SCRAM-SHA-256");
+        assert_eq!(output.extra["ssl"]["certificate"], "public");
+
+        let update = fleet.update_output(&output).field("password", "two");
+        update.send().await?;
+        let output = fleet.get_output(&plain_id).send_json().await?.item;
+        assert_eq!(output.extra["password"], "two");
+        assert_eq!(output.extra["ssl"]["certificate"], "public");
+
+        // The login is gone after a change of authentication, and the output can
+        // still be changed.
+        let update = fleet.update_output(&output).auth_type("ssl");
+        update.send().await?;
+        let output = fleet.get_output(&plain_id).send_json().await?.item;
+        for name in ["username", "password"] {
+            let left = output.extra.get(name).filter(|value| !value.is_null());
+            assert_eq!(left, None, "{name}");
+        }
+        let update = fleet.update_output(&output).field("topic", "again");
+        update.send().await?;
+        let output = fleet.get_output(&plain_id).send_json().await?.item;
+        assert_eq!(output.extra["auth_type"], "ssl");
+        assert_eq!(output.extra["topic"], "again");
+        assert_eq!(output.extra["ssl"]["certificate"], "public");
+
+        // Kibana 9.5 allows a login next to a client certificate.
+        if kibana_at_least(9, 5) {
+            let update = fleet
+                .update_output(&output)
+                .field("username", "shipper")
+                .field("password", "three")
+                .field("sasl", json!({"mechanism": "PLAIN"}));
+            update.send().await?;
+            let output = fleet.get_output(&plain_id).send_json().await?.item;
+            let update = fleet.update_output(&output).field("topic", "both");
+            update.send().await?;
+            let output = fleet.get_output(&plain_id).send_json().await?.item;
+            assert_eq!(output.extra["topic"], "both");
+            assert_eq!(output.extra["auth_type"], "ssl");
+            assert_eq!(output.extra["username"], "shipper");
+            assert_eq!(output.extra["password"], "three");
+            assert_eq!(output.extra["sasl"]["mechanism"], "PLAIN");
+
+            let update = fleet.update_output(&output).auth_type("none");
+            update.send().await?;
+            let output = fleet.get_output(&plain_id).send_json().await?.item;
+            for name in ["username", "password", "sasl"] {
+                assert!(output.extra.get(name).is_none_or(Value::is_null), "{name}");
+            }
+        }
+        Ok(())
+    }
+    .await;
+
+    // Kibana reports an error here if a reference to a deleted secret is left.
+    let deleted = fleet.delete_output(&id).send().await;
+    let plain_deleted = fleet.delete_output(&plain_id).send().await;
+    result.unwrap();
+    deleted.unwrap();
+    plain_deleted.unwrap();
 }
 
 async fn alerts_for(rule_id: &str) -> u64 {

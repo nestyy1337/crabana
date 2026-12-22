@@ -7,7 +7,7 @@ The project is pre-1.0. It is not affiliated with or supported by Elastic.
 ## Coverage
 
 <!-- BEGIN API COVERAGE -->
-103 of the 663 operations in the Kibana 9.5.5 OpenAPI bundle have named builders. See the [coverage report](coverage/README.md) for each builder's route and known limits.
+125 of the 663 operations in the Kibana 9.5.5 OpenAPI bundle have named builders. See the [coverage report](coverage/README.md) for each builder's route and known limits.
 <!-- END API COVERAGE -->
 
 | Namespace | Endpoints |
@@ -16,7 +16,7 @@ The project is pre-1.0. It is not affiliated with or supported by Elastic.
 | `exceptions()` | Exception lists and items: CRUD, search, summary, duplicate, import, export; `exceptions::query` for the alerts an exception suppresses |
 | `value_lists()` | Value lists and items: create, find, change, delete, import, export |
 | `cases()` | Cases: find, get, create, update, delete; comments and attached alerts |
-| `fleet()` | Agent and package policies, packages, enrollment keys, agents, bulk agent actions, diagnostics, action status, outputs |
+| `fleet()` | Agent and package policies, packages, enrollment keys, agents, bulk agent actions, diagnostics, action status, outputs, Fleet Server hosts, download sources, uninstall tokens |
 | `spaces()` | Space CRUD |
 | `roles()` | Role CRUD |
 
