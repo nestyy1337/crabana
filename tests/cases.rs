@@ -285,3 +285,109 @@ async fn alert_attachments_and_attached_alerts() {
         .route("GET", "/s/soc/api/cases/a/alerts", &[])
         .no_body();
 }
+
+#[tokio::test]
+async fn comments_are_changed_with_their_own_version_and_deleted() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    let cases = client.cases();
+    let route = "/s/soc/api/cases/c1/comments";
+
+    mock.json(case("c1", "open"));
+    let text = CaseComment::user(SECURITY_OWNER, "Corrected");
+    cases
+        .update_comment("c1", "m1", "WzEsMV0=", &text)
+        .send_json()
+        .await
+        .unwrap();
+    mock.take().route("PATCH", route, &[]).body(json!({
+        "type": "user", "owner": "securitySolution", "comment": "Corrected",
+        "id": "m1", "version": "WzEsMV0="
+    }));
+
+    for (id, version) in [("", "v1"), ("m1", "")] {
+        let error = cases
+            .update_comment("c1", id, version, &text)
+            .send()
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(error, crabana::Error::InvalidRequest(_)),
+            "{error:?}"
+        );
+    }
+    assert_eq!(mock.request_count(), 0);
+
+    mock.reply(204, "");
+    cases.delete_comment("c1", "m1").send().await.unwrap();
+    mock.take()
+        .route("DELETE", &format!("{route}/m1"), &[])
+        .no_body();
+}
+
+#[tokio::test]
+async fn files_are_uploaded_with_their_name() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    let cases = client.cases();
+
+    mock.json(case("c1", "open"));
+    cases
+        .attach_file("c1", "evidence.txt", "captured")
+        .send_json()
+        .await
+        .unwrap();
+    let upload = mock.take();
+    upload.route("POST", "/s/soc/api/cases/c1/files", &[]);
+    assert_eq!(
+        upload.multipart_file("evidence.txt", "application/octet-stream"),
+        "captured"
+    );
+}
+
+#[tokio::test]
+async fn cases_are_pushed_to_a_connector() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+
+    mock.json(case("c1", "open"));
+    client
+        .cases()
+        .push("c1", "jira-1")
+        .send_json()
+        .await
+        .unwrap();
+    mock.take()
+        .route("POST", "/s/soc/api/cases/c1/connector/jira-1/_push", &[])
+        .body(json!({}));
+}
+
+#[tokio::test]
+async fn cases_are_found_by_an_alert_they_contain() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+
+    // Up to 9.3, Kibana documents only the ID and title.
+    mock.json(json!([
+        {"id": "c1", "title": "Phishing", "status": "in-progress", "totals": {"alerts": 1}},
+        {"id": "c2", "title": "Older"},
+    ]));
+    let related = client
+        .cases()
+        .find_by_alert("a/1")
+        .owner("securitySolution")
+        .owner("cases")
+        .send_json()
+        .await
+        .unwrap();
+    assert_eq!(related[0].status, Some(CaseStatus::InProgress));
+    assert_eq!(related[0].extra["totals"]["alerts"], 1);
+    assert_eq!(related[1].status, None);
+    mock.take()
+        .route(
+            "GET",
+            "/s/soc/api/cases/alerts/a%2F1",
+            &[("owner", "securitySolution"), ("owner", "cases")],
+        )
+        .no_body();
+}

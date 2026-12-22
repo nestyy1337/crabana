@@ -3,7 +3,7 @@ use std::{collections::HashSet, time::Duration};
 
 use crabana::{
     Kibana, Result, Scope,
-    cases::{CaseComment, CasePatch, CaseStatus, NewCase},
+    cases::{AlertAttachment, CaseComment, CasePatch, CaseStatus, NewCase},
     exceptions::{
         Comment, Entry, ItemSelector, ListSelector, NamespaceType, NewItem, NewList, Operator,
         OsType,
@@ -777,6 +777,81 @@ async fn security_cases_comments_and_version_conflicts() {
             case.title
         );
         assert!(cases.alerts(&case.id).send_json().await?.is_empty());
+
+        let comment = &comments.comments[0];
+        let (id, version) = (
+            comment["id"].as_str().unwrap(),
+            comment["version"].as_str().unwrap(),
+        );
+        let correction = CaseComment::user(&case.owner, "Corrected.");
+        cases
+            .update_comment(&case.id, id, version, &correction)
+            .send()
+            .await?;
+
+        let stale = cases
+            .update_comment(&case.id, id, version, &correction)
+            .send()
+            .await;
+        assert_eq!(status(stale), 409);
+
+        let comments = cases.find_comments(&case.id).send_json().await?;
+        assert_eq!(comments.comments[0]["comment"], "Corrected.");
+
+        cases.delete_comment(&case.id, id).send().await?;
+        assert_eq!(cases.find_comments(&case.id).send_json().await?.total, 0);
+
+        let alert_id = format!("krs-alert-{}", uuid::Uuid::new_v4());
+        let alert = AlertAttachment::new(
+            &case.owner,
+            [(&alert_id, ".alerts-security.alerts-default")],
+        );
+        cases.add_comment(&case.id, &alert).send().await?;
+        let related = cases
+            .find_by_alert(&alert_id)
+            .owner(&case.owner)
+            .send_json()
+            .await?;
+        assert_eq!(related.len(), 1);
+        assert_eq!(related[0].id, case.id);
+
+        let with_file = cases
+            .attach_file(&case.id, "evidence.txt", "captured")
+            .send_json()
+            .await?;
+        let attachments = with_file.extra["comments"].as_array().unwrap();
+        let file = attachments
+            .iter()
+            .find(|attachment| attachment["type"] == "externalReference")
+            .unwrap();
+        // Kibana keeps the extension apart from the name.
+        let metadata = &file["externalReferenceMetadata"]["files"][0];
+        assert_eq!(metadata["name"], "evidence");
+        assert_eq!(metadata["extension"], "txt");
+        // Only a read counts the comments without the other attachments.
+        let read = cases.get(&case.id).send_json().await?;
+        assert_eq!(with_file.total_comments, 2, "the alert and the file");
+        assert_eq!(read.total_comments, 0);
+        assert_eq!((read.total_alerts, with_file.total_alerts), (1, 1));
+        cases
+            .delete_comment(&case.id, file["id"].as_str().unwrap())
+            .send()
+            .await?;
+
+        let untyped = cases
+            .attach_file(&case.id, "evidence", "captured")
+            .send()
+            .await;
+        assert_eq!(status(untyped), 400, "a file needs an extension");
+
+        // A Basic license has no connector a case can be pushed to.
+        let unknown = cases
+            .push(&case.id, "krs-no-such-connector")
+            .send()
+            .await
+            .unwrap_err();
+        assert!(unknown.is_not_found());
+        assert!(unknown.message().unwrap().contains("krs-no-such-connector"));
 
         // An unknown alert ID is not an error; the summary shows nothing changed.
         let update = client

@@ -7,7 +7,7 @@ The project is pre-1.0. It is not affiliated with or supported by Elastic.
 ## Coverage
 
 <!-- BEGIN API COVERAGE -->
-125 of the 663 operations in the Kibana 9.5.5 OpenAPI bundle have named builders. See the [coverage report](coverage/README.md) for each builder's route and known limits.
+130 of the 663 operations in the Kibana 9.5.5 OpenAPI bundle have named builders. See the [coverage report](coverage/README.md) for each builder's route and known limits.
 <!-- END API COVERAGE -->
 
 | Namespace | Endpoints |
@@ -15,7 +15,7 @@ The project is pre-1.0. It is not affiliated with or supported by Elastic.
 | `security()` | Detection rules: find, get, create, replace, patch, delete, import, export, preview, bulk actions, tags, prebuilt rules; privileges; alert index setup and search; alert status, tags and assignees |
 | `exceptions()` | Exception lists and items: CRUD, search, summary, duplicate, import, export; `exceptions::query` for the alerts an exception suppresses |
 | `value_lists()` | Value lists and items: create, find, change, delete, import, export |
-| `cases()` | Cases: find, get, create, update, delete; comments and attached alerts |
+| `cases()` | Cases: find, get, create, update, delete, push to a connector, find by alert; comments, files and attached alerts |
 | `fleet()` | Agent and package policies, packages, enrollment keys, agents, bulk agent actions, diagnostics, action status, outputs, Fleet Server hosts, download sources, uninstall tokens |
 | `spaces()` | Space CRUD |
 | `roles()` | Role CRUD |
@@ -74,7 +74,7 @@ The [API documentation](https://docs.rs/crabana) covers each module's workflows 
 
 - Requests are never retried and redirects are never followed. See the crate documentation for which errors are safe to retry.
 - `Kibana::space` scopes space-aware routes to `/s/{space}`. Space, role and status routes are always global.
-- `find_*` methods return one page. `pages()` and `items()` stream the whole collection; Kibana pages by offset, so concurrent changes can skip or repeat items. Value lists, and fleets too large for offsets on Kibana 9.1 and later, are read through a cursor.
+- Paginated `find_*` methods return one page. `pages()` and `items()` stream the whole collection; Kibana pages by offset, so concurrent changes can skip or repeat items. Value lists, and fleets too large for offsets on Kibana 9.1 and later, are read through a cursor.
 - Rule and exception imports report per-object failures inside an HTTP 200 response.
 - A rule export can also succeed with missing rules. Use `send_export().await?.summary.missing_rules` to check before archiving it.
 - A finished Fleet action can contain failures. Use `wait_for_success` to reject them, then `wait_for_agent_policy` to confirm policy delivery after reassignment.

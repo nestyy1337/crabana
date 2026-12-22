@@ -26,6 +26,19 @@
     }
   },
   {
+    "wrapper": "cases.attach_file",
+    "method": "POST",
+    "path": "/api/cases/{caseId}/files",
+    "operation_id": "addCaseFileDefaultSpace",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Multipart upload named after the file; the separate filename field is not exposed. Kibana decides the type from the extension.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:security_cases_comments_and_version_conflicts"
+    }
+  },
+  {
     "wrapper": "cases.create",
     "method": "POST",
     "path": "/api/cases",
@@ -52,6 +65,19 @@
     }
   },
   {
+    "wrapper": "cases.delete_comment",
+    "method": "DELETE",
+    "path": "/api/cases/{caseId}/comments/{commentId}",
+    "operation_id": "deleteCaseCommentDefaultSpace",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "One comment or attachment; deleting all of them at once has no builder.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:security_cases_comments_and_version_conflicts"
+    }
+  },
+  {
     "wrapper": "cases.find",
     "method": "GET",
     "path": "/api/cases/_find",
@@ -59,6 +85,19 @@
     "scope": "Space",
     "contract": "partial",
     "notes": "Page, page size, owners, search, status, severity, tags and sorting; no assignee, reporter, category or date-range filters.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:security_cases_comments_and_version_conflicts"
+    }
+  },
+  {
+    "wrapper": "cases.find_by_alert",
+    "method": "GET",
+    "path": "/api/cases/alerts/{alertId}",
+    "operation_id": "getCasesByAlertDefaultSpace",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Owner filter; typed ID, title and status. Technical preview upstream. Kibana covers at most 10,000 cases.",
     "live_evidence": {
       "outcome": "success",
       "test": "live.rs:security_cases_comments_and_version_conflicts"
@@ -91,6 +130,19 @@
     }
   },
   {
+    "wrapper": "cases.push",
+    "method": "POST",
+    "path": "/api/cases/{caseId}/connector/{connectorId}/_push",
+    "operation_id": "pushCaseDefaultSpace",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "Returns the updated case. Successful pushes need a paid license, so the live scenario verifies rejection only.",
+    "live_evidence": {
+      "outcome": "rejection",
+      "test": "live.rs:security_cases_comments_and_version_conflicts"
+    }
+  },
+  {
     "wrapper": "cases.update",
     "method": "PATCH",
     "path": "/api/cases",
@@ -98,6 +150,19 @@
     "scope": "Space",
     "contract": "partial",
     "notes": "Versioned updates with typed common fields and CasePatch::field for extra settings; id and version cannot be replaced by extra fields.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:security_cases_comments_and_version_conflicts"
+    }
+  },
+  {
+    "wrapper": "cases.update_comment",
+    "method": "PATCH",
+    "path": "/api/cases/{caseId}/comments",
+    "operation_id": "updateCaseCommentDefaultSpace",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Free-text comments, with the comment's concurrency token. Editing alert attachments is left out, because Kibana does not update the alerts. Returns the updated case.",
     "live_evidence": {
       "outcome": "success",
       "test": "live.rs:security_cases_comments_and_version_conflicts"

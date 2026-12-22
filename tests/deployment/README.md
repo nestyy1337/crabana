@@ -20,7 +20,7 @@ Requirements: Linux x86_64, Docker with Compose v2, a Rust toolchain, uv, OpenSS
 | Scenario | Checks |
 | --- | --- |
 | Detection rules | CRUD, export and import with partial failures, privileges, alert index, space isolation |
-| Cases | CRUD, comments, version conflicts |
+| Cases | CRUD, comments, files, lookup by alert, version conflicts, push rejection |
 | Fleet configuration | Agent and package policies, packages, outputs, agent status |
 | Roles and spaces | Global role administration, space privileges, space CRUD |
 | Exceptions | List and item CRUD, concurrency conflicts, space isolation, shared lists, pagination, duplicate, import, export, rule associations |
