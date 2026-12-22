@@ -1,5 +1,5 @@
 //! Run only against a disposable, dedicated Kibana deployment.
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
 
 use crabana::{
     Kibana, Result, Scope,
@@ -10,12 +10,15 @@ use crabana::{
     },
     fleet::{NewAgentPolicy, NewPackagePolicy, PackageRef},
     http::{Certificate, Credentials, Method, TransportBuilder, Url},
+    pagination::TryStreamExt,
+    poll::{self, PollOptions},
     roles::{ElasticsearchPrivileges, Feature, KibanaPrivilege, RoleDefinition},
     security::{
         AlertStatus, CloseReason, QueryRule, RuleEdit, RuleOperation, RuleSchedule, RuleSelection,
         RuleSelector,
     },
     spaces::Space,
+    value_lists::NewValueList,
 };
 
 fn client() -> Kibana {
@@ -1182,4 +1185,187 @@ async fn roles_are_global_and_roundtrip_space_privileges() {
     result.unwrap();
     role_cleanup.unwrap();
     space_cleanup.unwrap();
+}
+
+/// Kibana writes imported items after it has answered the import.
+async fn wait_for_items(client: &Kibana, list_id: &str, expected: u64) -> Result<()> {
+    let count = || async {
+        let items = client.value_lists().find_items(list_id);
+        Ok(Some(items.count().await?))
+    };
+    let outcome = poll::wait(PollOptions::default(), count, |count| *count == expected).await?;
+    assert_eq!(outcome.finished(), Some(expected), "items in {list_id}");
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "requires a dedicated live Kibana deployment"]
+async fn value_lists_items_imports_and_exception_references() {
+    let root = client();
+    let (space_id, client) = space(&root).await;
+    let result: Result<()> = async {
+        let value_lists = client.value_lists();
+        assert_eq!(status(value_lists.index_status().send().await), 404);
+        value_lists.create_index().send().await?;
+        let index = value_lists.index_status().send_json().await?;
+        assert!(index.list_index && index.list_item_index);
+
+        let hosts = value_lists
+            .create(&NewValueList::new("Hosts", "Test hosts", "keyword").id("krs-hosts"))
+            .send_json()
+            .await?;
+        value_lists
+            .create(&NewValueList::new("Other", "Another list", "keyword").id("krs-other"))
+            .send()
+            .await?;
+
+        // Kibana's own paging mixes lists up, so the space needs more than one.
+        for id in ["krs-hosts", "krs-other"] {
+            let lines: Vec<_> = (0..25).map(|n| format!("{id}-{n}")).collect();
+            value_lists
+                .import_items(id, lines.join("\n"))
+                .send()
+                .await?;
+            wait_for_items(&client, id, 25).await?;
+        }
+
+        let items: Vec<_> = value_lists
+            .find_items(&hosts.id)
+            .per_page(10)
+            .items()
+            .try_collect()
+            .await?;
+        let values: HashSet<_> = items.iter().map(|item| item.value.as_str()).collect();
+        assert_eq!((items.len(), values.len()), (25, 25));
+        assert!(items.iter().all(|item| item.list_id == hosts.id));
+
+        let lists: Vec<_> = value_lists
+            .find()
+            .per_page(1)
+            .sort_field("created_at")
+            .items()
+            .try_collect()
+            .await?;
+        assert_eq!(lists.len(), 2);
+
+        let networks = value_lists
+            .import_new_list(
+                "krs-networks.txt",
+                "ip_range",
+                "10.0.0.0/24\nnot a network\n",
+            )
+            .send_json()
+            .await?;
+        wait_for_items(&client, &networks.id, 1).await?;
+        let exported = value_lists.export_items(&networks.id).send().await?;
+        assert_eq!(exported.text().await?, "10.0.0.0/24\n");
+        let covering = value_lists
+            .get_value(&networks.id, "10.0.0.7")
+            .send_json()
+            .await?;
+        assert_eq!(covering[0].value, "10.0.0.0/24");
+        let by_range = value_lists
+            .delete_value(&networks.id, "10.0.0.7")
+            .send()
+            .await;
+        assert_eq!(status(by_range), 400, "ranges are deleted by item ID");
+
+        let item = value_lists
+            .create_item(&hosts.id, "web-1")
+            .refresh(true)
+            .send_json()
+            .await?;
+        let changed = value_lists
+            .patch_item(&item.id)
+            .value("web-2")
+            .refresh(true)
+            .send_json()
+            .await?;
+        assert_eq!(changed.value, "web-2");
+        let ticket = serde_json::json!({"ticket": "SEC-1"})
+            .as_object()
+            .unwrap()
+            .clone();
+        value_lists
+            .patch_item(&item.id)
+            .meta(ticket)
+            .refresh(true)
+            .send()
+            .await?;
+        let read = value_lists.get_item(&item.id).send_json().await?;
+        assert_eq!(read.value, "web-2");
+        assert_eq!(read.extra["meta"]["ticket"], "SEC-1");
+        value_lists
+            .delete_item(&item.id)
+            .refresh(true)
+            .send()
+            .await?;
+        assert_eq!(status(value_lists.get_item(&item.id).send().await), 404);
+        let filtered = value_lists
+            .find_items(&hosts.id)
+            .filter("keyword: krs-hosts-1*");
+        assert_eq!(filtered.count().await?, 11);
+        let removed = value_lists
+            .delete_value(&hosts.id, "krs-hosts-3")
+            .refresh(true)
+            .send_json()
+            .await?;
+        assert_eq!(removed.len(), 1);
+
+        let stale = hosts.revision.as_deref().unwrap();
+        let renamed = value_lists
+            .patch(&hosts.id)
+            .name("Renamed")
+            .revision(stale)
+            .send_json()
+            .await?;
+        assert_eq!(
+            (renamed.name.as_str(), renamed.description.as_str()),
+            ("Renamed", "Test hosts")
+        );
+        assert_eq!(
+            value_lists.get(&hosts.id).send_json().await?.name,
+            "Renamed"
+        );
+        let conflict = value_lists
+            .patch(&hosts.id)
+            .name("Again")
+            .revision(stale)
+            .send()
+            .await;
+        assert_eq!(status(conflict), 409);
+
+        let exceptions = client.exceptions();
+        let allowed = exceptions
+            .create_list(&NewList::detection("Allowed", "Test"))
+            .send_json()
+            .await?;
+        let entry = Entry::List {
+            field: "host.name".into(),
+            operator: Operator::Included,
+            list: hosts.reference(),
+        };
+        let exception = exceptions
+            .create_item(&NewItem::new(&allowed, "Hosts", vec![entry]))
+            .send_json()
+            .await?;
+        let referenced = value_lists.delete(&hosts.id).send().await.unwrap_err();
+        assert!(referenced.is_conflict());
+        assert!(referenced.message().unwrap().contains("is referenced"));
+        value_lists
+            .delete(&hosts.id)
+            .delete_references(true)
+            .send()
+            .await?;
+        assert_eq!(status(exceptions.get_item(&exception).send().await), 404);
+        assert_eq!(status(value_lists.get(&hosts.id).send().await), 404);
+        for id in ["krs-other", &networks.id] {
+            value_lists.delete(id).send().await?;
+        }
+        Ok(())
+    }
+    .await;
+    let cleanup = root.spaces().delete(&space_id).send().await;
+    result.unwrap();
+    cleanup.unwrap();
 }

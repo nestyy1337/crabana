@@ -11,12 +11,12 @@
 //!
 //! Kibana pages by offset, so concurrent changes can skip or repeat items, and
 //! most collections refuse to page past 10,000 results. These checks do not
-//! give a consistent snapshot. Agents are the exception: on Kibana 9.1 and
-//! later, a fleet too large for offsets is read through a cursor, see
-//! [`Fleet::find_agents`](crate::fleet::Fleet::find_agents). Such a stream
-//! requests the first page twice and stops after a page that is not full. If the
-//! last page a bounded one may read is full, it sends one more request to find
-//! out whether any agents remain.
+//! give a consistent snapshot. Two collections are read through a cursor
+//! instead: value lists, and, on Kibana 9.1 and later, fleets too large for
+//! offsets, see [`Fleet::find_agents`](crate::fleet::Fleet::find_agents). The
+//! stream over such a fleet requests the first page twice and stops after a page
+//! that is not full. If the last page a bounded one may read is full, it sends
+//! one more request to find out whether any agents remain.
 //!
 //! Streams fetch pages as they are polled. Dropping a stream stops further
 //! requests. Starting a stream overrides a builder's selected page, but keeps

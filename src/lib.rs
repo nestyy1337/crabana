@@ -33,6 +33,7 @@
 //!
 //! Module documentation covers the workflows: [`security`] for rule selectors
 //! and imports, [`exceptions`] and [`cases`] for edits with concurrency tokens,
+//! [`value_lists`] for the values exceptions refer to,
 //! [`fleet`] for integration formats and asynchronous actions, and [`pagination`]
 //! and [`poll`] for bounded traversal and waiting.
 //!
@@ -65,6 +66,7 @@ mod request;
 pub mod roles;
 pub mod security;
 pub mod spaces;
+pub mod value_lists;
 
 pub use client::{Kibana, Scope, SortOrder, Status};
 pub use error::{

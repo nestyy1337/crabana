@@ -93,6 +93,15 @@ async fn retained_requests_match_typed_builders() {
                 "POST",
                 "/s/soc/api/detection_engine/rules/_bulk_action",
             ),
+            "value_lists.create_item" => (
+                client
+                    .value_lists()
+                    .create_item("scanners", "10.0.0.5")
+                    .refresh(true)
+                    .into_request(),
+                "POST",
+                "/s/soc/api/lists/items",
+            ),
             "security.update_alert_tags" => (
                 client
                     .security()
@@ -346,6 +355,16 @@ async fn retained_responses_decode_through_named_builders() {
                 assert_eq!(actions[0].status, ActionStatus::Complete);
                 assert!(actions[0].is_finished());
                 assert_eq!(actions[0].nb_agents_failed, 1);
+            }
+            "value_lists.create_item" => {
+                let item = client
+                    .value_lists()
+                    .create_item("scanners", "10.0.0.5")
+                    .send_json()
+                    .await
+                    .unwrap();
+                assert_eq!(item.id, "fixture-item");
+                assert_eq!(item.revision.as_deref(), Some("WzEsMV0="));
             }
             wrapper => panic!("response fixture {name} has no typed builder test: {wrapper}"),
         }

@@ -19,13 +19,14 @@ VERBS = {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
 # `&self` methods that are not endpoints: client accessors and value helpers.
 NON_ENDPOINTS = {
     "client.cases", "client.default_space", "client.exceptions", "client.fleet", "client.request",
-    "client.roles", "client.security", "client.space", "client.space_id", "client.spaces", "client.transport",
+    "client.roles", "client.security", "client.space", "client.space_id", "client.spaces", "client.transport", "client.value_lists",
     "exceptions.edit", "exceptions.reference", "fleet.as_str", "fleet.edit", "fleet.edit_agent_policy", "fleet.is_finished",
     "fleet.wait_for_action", "fleet.wait_for_agent_policy", "fleet.wait_for_upload", "security.total",
     "cases.as_str", "fleet.agent_version", "fleet.host_name", "fleet.tag_list", "roles.grant",
     "roles.privilege_names", "security.aggregation", "security.as_str",
     "security.fields", "security.rule_type", "security.stable_id",
     "fleet.action_id", "fleet.succeeded", "fleet.reassign_agent_action", "fleet.wait_for_success",
+    "value_lists.reference",
 }
 # Helpers that send requests through named builders. A test calling the helper exercises them.
 HELPER_CALLS = {
@@ -40,6 +41,9 @@ HELPER_CALLS = {
 # once, but each builder needs its own offline test.
 SECOND_BUILDERS = {
     "security.set_alert_status_by_query": "security.set_alert_status",
+    "value_lists.delete_value": "value_lists.delete_item",
+    "value_lists.get_value": "value_lists.get_item",
+    "value_lists.import_new_list": "value_lists.import_items",
 }
 # Modules without endpoints. A directory module such as `fleet/` is one namespace.
 NON_ENDPOINT_MODULES = {"error", "http", "lib", "pagination", "poll", "request"}
@@ -134,6 +138,7 @@ def group(operation):
     for prefix, name in [
         ("/api/detection_engine", "Detection engine"),
         ("/api/exception_lists", "Exceptions"),
+        ("/api/lists", "Value lists"),
         ("/api/fleet", "Fleet"),
         ("/api/cases", "Cases"),
         ("/api/spaces", "Spaces"),
@@ -178,7 +183,7 @@ def validate(root, operations, rows, check_ids=True):
             require(row["wrapper"] in called(root, names, live=True), f"No live call for evidence: {row['wrapper']}")
 
 
-AREAS = ["Detection engine", "Exceptions", "Cases", "Fleet", "Spaces", "Roles", "Status", "Other APIs"]
+AREAS = ["Detection engine", "Exceptions", "Value lists", "Cases", "Fleet", "Spaces", "Roles", "Status", "Other APIs"]
 
 
 def report(root, metadata, operations, rows):

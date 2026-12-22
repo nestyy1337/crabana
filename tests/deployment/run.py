@@ -28,6 +28,7 @@ SCENARIOS = {
         "fleet_policy_and_integration_lifecycle",
         "roles_are_global_and_roundtrip_space_privileges",
         "exception_lists_items_roundtrip_conflicts_and_spaces",
+        "value_lists_items_imports_and_exception_references",
         "fleet_enrollment_key_lifecycle_and_pagination",
     ],
     "deployment": [
