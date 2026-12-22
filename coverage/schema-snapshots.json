@@ -326,6 +326,11 @@
         "request": "1fb579e69e0f005c1e46957b170e9f6e133658689700b70c6b41ef684e448265",
         "responses": "1d5b05aa070db1791b8e3e3be661099588c5f889a04a4dd22b69ee926024d03c"
       },
+      "security.bulk_rule_action": {
+        "parameters": "ab7d2066b6e6441200c5e5968779cecdd1672fc57d12236105d0c3b1def27c64",
+        "request": "cc938f1822c248f95961d93126d79c638addb0b6803d47de537c863d354e2f5f",
+        "responses": "07c91d9f7471d00a61e7ea1f60ba108e8309b8f9792f03e059daa0beb92cb79b"
+      },
       "security.create_alerts_index": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -361,15 +366,35 @@
         "request": "f987b0461ff0e96af462aa9ea5459d9ca4b006c06d456f1a0a67e8865ee3356f",
         "responses": "393a961843d329c1c180cf2fb20f5a7c980cbb9e6897dd5794b24973f54e9d21"
       },
+      "security.install_prebuilt_rules": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "7ccfafe11419c8ea5b5e61a39bed2af2a0b0c9cab892e82e942d5b01d61a6dd2"
+      },
       "security.patch_rule": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "2f51a14c0b5b0df444e3b554e136c08b81d377cdf08b5f5784995383aaa3d96f",
         "responses": "1369ed5657ea935f7bdc7667c06831f0698470bb158e5df2eb3049d1912caa84"
       },
+      "security.prebuilt_rules_status": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "6abc3c77f1f521e554c434dc615bf566cd0b6743ce28cebe4b7d6217ab374a08"
+      },
+      "security.preview_rule": {
+        "parameters": "bb9934ff2242922c3c0cb03f741cdea31bd3fa2818fe317de2356175e9330f83",
+        "request": "ae0c773fca78b6544eba16e827887896f83daafae923747aa88e726edf4235ed",
+        "responses": "43b962d9bda96b8bfe81bda6cf9db908b0aea9ae2f76a39e35ae60e26e4c9874"
+      },
       "security.privileges": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "13c3ee3ed09a668be7078af8bc5f1d1c9251d9879b72c4ea527820758f1d9981"
+      },
+      "security.rule_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "609d1c1dc8068f9c6e701a6bb2de40d28d994b618854d456bae2e454b7b332d1"
       },
       "security.search_alerts": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -379,6 +404,16 @@
       "security.set_alert_status": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "814a82117487079c7f4054bec3b9cf1a229c2a4b3de0452ac4c51fc6e61936b9",
+        "responses": "2d25705e7b3e1db62f0e8f62776b2ff9adc686afef9666f936e5f9f4ded0417e"
+      },
+      "security.update_alert_assignees": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "b95c96c0f8ed226449fdb0b50170c223a2a9a713e04e026dfd0543c2a550b8d1",
+        "responses": "0a070338bcecf69426f2da6bece8b76d7e7c29fcf76be64af18cd393abb3eed7"
+      },
+      "security.update_alert_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "a82819a323570dc63b87d1258eb4283270a8ff98e2af65105563e9d9b46b7b10",
         "responses": "2d25705e7b3e1db62f0e8f62776b2ff9adc686afef9666f936e5f9f4ded0417e"
       },
       "security.update_rule": {
@@ -741,6 +776,11 @@
         "request": "68dbb324e009acb1a57527b4f6db00b6315bfe3944f76f046bec1386e6476587",
         "responses": "1d5b05aa070db1791b8e3e3be661099588c5f889a04a4dd22b69ee926024d03c"
       },
+      "security.bulk_rule_action": {
+        "parameters": "ab7d2066b6e6441200c5e5968779cecdd1672fc57d12236105d0c3b1def27c64",
+        "request": "cce1c7b37902ab07d59c53309a54b0e5ee979ecbf2945599c398a42462e8488f",
+        "responses": "6c22ba5f8f7972b96d0732ca3f460f7802aa4737eea2bd31b7f5c85cc0f28269"
+      },
       "security.create_alerts_index": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -776,15 +816,35 @@
         "request": "f987b0461ff0e96af462aa9ea5459d9ca4b006c06d456f1a0a67e8865ee3356f",
         "responses": "393a961843d329c1c180cf2fb20f5a7c980cbb9e6897dd5794b24973f54e9d21"
       },
+      "security.install_prebuilt_rules": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "7ccfafe11419c8ea5b5e61a39bed2af2a0b0c9cab892e82e942d5b01d61a6dd2"
+      },
       "security.patch_rule": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "2f51a14c0b5b0df444e3b554e136c08b81d377cdf08b5f5784995383aaa3d96f",
         "responses": "25e71100d9c7967c15a949942ce324a5c29957324dc991d86a8dc16070323cb9"
       },
+      "security.prebuilt_rules_status": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "6abc3c77f1f521e554c434dc615bf566cd0b6743ce28cebe4b7d6217ab374a08"
+      },
+      "security.preview_rule": {
+        "parameters": "bb9934ff2242922c3c0cb03f741cdea31bd3fa2818fe317de2356175e9330f83",
+        "request": "ae0c773fca78b6544eba16e827887896f83daafae923747aa88e726edf4235ed",
+        "responses": "43b962d9bda96b8bfe81bda6cf9db908b0aea9ae2f76a39e35ae60e26e4c9874"
+      },
       "security.privileges": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "13c3ee3ed09a668be7078af8bc5f1d1c9251d9879b72c4ea527820758f1d9981"
+      },
+      "security.rule_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "609d1c1dc8068f9c6e701a6bb2de40d28d994b618854d456bae2e454b7b332d1"
       },
       "security.search_alerts": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -794,6 +854,16 @@
       "security.set_alert_status": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "e61c59f61aa842708ad03bc711b35dbacfab99bb07a1868a99b26f0565cf02f7",
+        "responses": "2d25705e7b3e1db62f0e8f62776b2ff9adc686afef9666f936e5f9f4ded0417e"
+      },
+      "security.update_alert_assignees": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "b95c96c0f8ed226449fdb0b50170c223a2a9a713e04e026dfd0543c2a550b8d1",
+        "responses": "12a60cb33441f9a5245cfe5b0ca5b78af483c87d4fd7a2e25827cb4d7e14b997"
+      },
+      "security.update_alert_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "a82819a323570dc63b87d1258eb4283270a8ff98e2af65105563e9d9b46b7b10",
         "responses": "2d25705e7b3e1db62f0e8f62776b2ff9adc686afef9666f936e5f9f4ded0417e"
       },
       "security.update_rule": {
@@ -1156,6 +1226,11 @@
         "request": "68dbb324e009acb1a57527b4f6db00b6315bfe3944f76f046bec1386e6476587",
         "responses": "1d5b05aa070db1791b8e3e3be661099588c5f889a04a4dd22b69ee926024d03c"
       },
+      "security.bulk_rule_action": {
+        "parameters": "ab7d2066b6e6441200c5e5968779cecdd1672fc57d12236105d0c3b1def27c64",
+        "request": "cc938f1822c248f95961d93126d79c638addb0b6803d47de537c863d354e2f5f",
+        "responses": "e47f9151c005dbb071fd04db3fdc742cd2f0365c7c1c4f6a2474309a01da01b6"
+      },
       "security.create_alerts_index": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -1191,15 +1266,35 @@
         "request": "f987b0461ff0e96af462aa9ea5459d9ca4b006c06d456f1a0a67e8865ee3356f",
         "responses": "393a961843d329c1c180cf2fb20f5a7c980cbb9e6897dd5794b24973f54e9d21"
       },
+      "security.install_prebuilt_rules": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "7ccfafe11419c8ea5b5e61a39bed2af2a0b0c9cab892e82e942d5b01d61a6dd2"
+      },
       "security.patch_rule": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "2f51a14c0b5b0df444e3b554e136c08b81d377cdf08b5f5784995383aaa3d96f",
         "responses": "111c08830658e16be883e17a5024163ff4f3f48f7f39ba7b1b77d909059bf4c0"
       },
+      "security.prebuilt_rules_status": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "6abc3c77f1f521e554c434dc615bf566cd0b6743ce28cebe4b7d6217ab374a08"
+      },
+      "security.preview_rule": {
+        "parameters": "bb9934ff2242922c3c0cb03f741cdea31bd3fa2818fe317de2356175e9330f83",
+        "request": "ae0c773fca78b6544eba16e827887896f83daafae923747aa88e726edf4235ed",
+        "responses": "43b962d9bda96b8bfe81bda6cf9db908b0aea9ae2f76a39e35ae60e26e4c9874"
+      },
       "security.privileges": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "13c3ee3ed09a668be7078af8bc5f1d1c9251d9879b72c4ea527820758f1d9981"
+      },
+      "security.rule_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "609d1c1dc8068f9c6e701a6bb2de40d28d994b618854d456bae2e454b7b332d1"
       },
       "security.search_alerts": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -1209,6 +1304,16 @@
       "security.set_alert_status": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "e61c59f61aa842708ad03bc711b35dbacfab99bb07a1868a99b26f0565cf02f7",
+        "responses": "2d25705e7b3e1db62f0e8f62776b2ff9adc686afef9666f936e5f9f4ded0417e"
+      },
+      "security.update_alert_assignees": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "b95c96c0f8ed226449fdb0b50170c223a2a9a713e04e026dfd0543c2a550b8d1",
+        "responses": "12a60cb33441f9a5245cfe5b0ca5b78af483c87d4fd7a2e25827cb4d7e14b997"
+      },
+      "security.update_alert_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "a82819a323570dc63b87d1258eb4283270a8ff98e2af65105563e9d9b46b7b10",
         "responses": "2d25705e7b3e1db62f0e8f62776b2ff9adc686afef9666f936e5f9f4ded0417e"
       },
       "security.update_rule": {
@@ -1571,6 +1676,11 @@
         "request": "68dbb324e009acb1a57527b4f6db00b6315bfe3944f76f046bec1386e6476587",
         "responses": "1d5b05aa070db1791b8e3e3be661099588c5f889a04a4dd22b69ee926024d03c"
       },
+      "security.bulk_rule_action": {
+        "parameters": "ab7d2066b6e6441200c5e5968779cecdd1672fc57d12236105d0c3b1def27c64",
+        "request": "cc938f1822c248f95961d93126d79c638addb0b6803d47de537c863d354e2f5f",
+        "responses": "d188ddfcba0a6748e85e2eb510c44bb5b0708bec07beb9e6e92f9f962d596187"
+      },
       "security.create_alerts_index": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -1606,15 +1716,35 @@
         "request": "f987b0461ff0e96af462aa9ea5459d9ca4b006c06d456f1a0a67e8865ee3356f",
         "responses": "393a961843d329c1c180cf2fb20f5a7c980cbb9e6897dd5794b24973f54e9d21"
       },
+      "security.install_prebuilt_rules": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "7ccfafe11419c8ea5b5e61a39bed2af2a0b0c9cab892e82e942d5b01d61a6dd2"
+      },
       "security.patch_rule": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "98804dbd4c5aef2d9d77b6d6b629ba7b069eca54941520eb858d1c0fa0adb032",
         "responses": "255be778e883b7a0e92b1bb9953ab55516dddbd7bc8e43844853c10cacecd077"
       },
+      "security.prebuilt_rules_status": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "6abc3c77f1f521e554c434dc615bf566cd0b6743ce28cebe4b7d6217ab374a08"
+      },
+      "security.preview_rule": {
+        "parameters": "bb9934ff2242922c3c0cb03f741cdea31bd3fa2818fe317de2356175e9330f83",
+        "request": "210e10464cf93988fd6c65fc7a0b7770070722dd18d64b34ab62ba5de56347ae",
+        "responses": "43b962d9bda96b8bfe81bda6cf9db908b0aea9ae2f76a39e35ae60e26e4c9874"
+      },
       "security.privileges": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "13c3ee3ed09a668be7078af8bc5f1d1c9251d9879b72c4ea527820758f1d9981"
+      },
+      "security.rule_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "609d1c1dc8068f9c6e701a6bb2de40d28d994b618854d456bae2e454b7b332d1"
       },
       "security.search_alerts": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -1624,6 +1754,16 @@
       "security.set_alert_status": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "0dcd39f2942d01d236309a3203299f86ca60f9ef09e5a7fc158aa9e04f8f9ae1",
+        "responses": "2d25705e7b3e1db62f0e8f62776b2ff9adc686afef9666f936e5f9f4ded0417e"
+      },
+      "security.update_alert_assignees": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "b95c96c0f8ed226449fdb0b50170c223a2a9a713e04e026dfd0543c2a550b8d1",
+        "responses": "12a60cb33441f9a5245cfe5b0ca5b78af483c87d4fd7a2e25827cb4d7e14b997"
+      },
+      "security.update_alert_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "a82819a323570dc63b87d1258eb4283270a8ff98e2af65105563e9d9b46b7b10",
         "responses": "2d25705e7b3e1db62f0e8f62776b2ff9adc686afef9666f936e5f9f4ded0417e"
       },
       "security.update_rule": {
@@ -1986,6 +2126,11 @@
         "request": "68dbb324e009acb1a57527b4f6db00b6315bfe3944f76f046bec1386e6476587",
         "responses": "1d5b05aa070db1791b8e3e3be661099588c5f889a04a4dd22b69ee926024d03c"
       },
+      "security.bulk_rule_action": {
+        "parameters": "ab7d2066b6e6441200c5e5968779cecdd1672fc57d12236105d0c3b1def27c64",
+        "request": "984dd3193246a8ef2a783fbe70cafd29eeba435cc482016ad9d5f7abbc485a95",
+        "responses": "d188ddfcba0a6748e85e2eb510c44bb5b0708bec07beb9e6e92f9f962d596187"
+      },
       "security.create_alerts_index": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -2021,15 +2166,35 @@
         "request": "f987b0461ff0e96af462aa9ea5459d9ca4b006c06d456f1a0a67e8865ee3356f",
         "responses": "393a961843d329c1c180cf2fb20f5a7c980cbb9e6897dd5794b24973f54e9d21"
       },
+      "security.install_prebuilt_rules": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "7ccfafe11419c8ea5b5e61a39bed2af2a0b0c9cab892e82e942d5b01d61a6dd2"
+      },
       "security.patch_rule": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "98804dbd4c5aef2d9d77b6d6b629ba7b069eca54941520eb858d1c0fa0adb032",
         "responses": "255be778e883b7a0e92b1bb9953ab55516dddbd7bc8e43844853c10cacecd077"
       },
+      "security.prebuilt_rules_status": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "6abc3c77f1f521e554c434dc615bf566cd0b6743ce28cebe4b7d6217ab374a08"
+      },
+      "security.preview_rule": {
+        "parameters": "bb9934ff2242922c3c0cb03f741cdea31bd3fa2818fe317de2356175e9330f83",
+        "request": "210e10464cf93988fd6c65fc7a0b7770070722dd18d64b34ab62ba5de56347ae",
+        "responses": "43b962d9bda96b8bfe81bda6cf9db908b0aea9ae2f76a39e35ae60e26e4c9874"
+      },
       "security.privileges": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "13c3ee3ed09a668be7078af8bc5f1d1c9251d9879b72c4ea527820758f1d9981"
+      },
+      "security.rule_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "609d1c1dc8068f9c6e701a6bb2de40d28d994b618854d456bae2e454b7b332d1"
       },
       "security.search_alerts": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -2039,6 +2204,16 @@
       "security.set_alert_status": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "0dcd39f2942d01d236309a3203299f86ca60f9ef09e5a7fc158aa9e04f8f9ae1",
+        "responses": "2d25705e7b3e1db62f0e8f62776b2ff9adc686afef9666f936e5f9f4ded0417e"
+      },
+      "security.update_alert_assignees": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "b95c96c0f8ed226449fdb0b50170c223a2a9a713e04e026dfd0543c2a550b8d1",
+        "responses": "12a60cb33441f9a5245cfe5b0ca5b78af483c87d4fd7a2e25827cb4d7e14b997"
+      },
+      "security.update_alert_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "a82819a323570dc63b87d1258eb4283270a8ff98e2af65105563e9d9b46b7b10",
         "responses": "2d25705e7b3e1db62f0e8f62776b2ff9adc686afef9666f936e5f9f4ded0417e"
       },
       "security.update_rule": {
@@ -2401,6 +2576,11 @@
         "request": "9c57072fa72e9bd78ec1601f1d28bb74d07337fe20c5152eb7af73f164588187",
         "responses": "1d5b05aa070db1791b8e3e3be661099588c5f889a04a4dd22b69ee926024d03c"
       },
+      "security.bulk_rule_action": {
+        "parameters": "ab7d2066b6e6441200c5e5968779cecdd1672fc57d12236105d0c3b1def27c64",
+        "request": "3e95f5f46adc8472053e478ac845e6eb9cbb64efd9eeca354b7b857c9db56c62",
+        "responses": "3d84ccaa98d7ad52a42dd72c8485fb9fb1ff33fcb08f43f23db57c9a04128a0b"
+      },
       "security.create_alerts_index": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -2436,15 +2616,35 @@
         "request": "f987b0461ff0e96af462aa9ea5459d9ca4b006c06d456f1a0a67e8865ee3356f",
         "responses": "393a961843d329c1c180cf2fb20f5a7c980cbb9e6897dd5794b24973f54e9d21"
       },
+      "security.install_prebuilt_rules": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "7ccfafe11419c8ea5b5e61a39bed2af2a0b0c9cab892e82e942d5b01d61a6dd2"
+      },
       "security.patch_rule": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "b1500644a5e04b73848a1fc829dddcf3e7c5c613cd6b630e1bc6609aa5a4e134",
         "responses": "1aad181afe9b5ffd7ee5ea21c9d48e74861f8fc41a4fce7a442697227ee67b75"
       },
+      "security.prebuilt_rules_status": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "6abc3c77f1f521e554c434dc615bf566cd0b6743ce28cebe4b7d6217ab374a08"
+      },
+      "security.preview_rule": {
+        "parameters": "bb9934ff2242922c3c0cb03f741cdea31bd3fa2818fe317de2356175e9330f83",
+        "request": "b7cc2d9b92b0731b443d93daf04663cecc3646730364f0a2cab8d695a5f74954",
+        "responses": "43b962d9bda96b8bfe81bda6cf9db908b0aea9ae2f76a39e35ae60e26e4c9874"
+      },
       "security.privileges": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "13c3ee3ed09a668be7078af8bc5f1d1c9251d9879b72c4ea527820758f1d9981"
+      },
+      "security.rule_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "609d1c1dc8068f9c6e701a6bb2de40d28d994b618854d456bae2e454b7b332d1"
       },
       "security.search_alerts": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -2454,6 +2654,16 @@
       "security.set_alert_status": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "590ab8259fe0e2e8be3b59d868495dca3ca4f775d22cb0498b55a76eb8fe042b",
+        "responses": "2d25705e7b3e1db62f0e8f62776b2ff9adc686afef9666f936e5f9f4ded0417e"
+      },
+      "security.update_alert_assignees": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "b95c96c0f8ed226449fdb0b50170c223a2a9a713e04e026dfd0543c2a550b8d1",
+        "responses": "12a60cb33441f9a5245cfe5b0ca5b78af483c87d4fd7a2e25827cb4d7e14b997"
+      },
+      "security.update_alert_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "a82819a323570dc63b87d1258eb4283270a8ff98e2af65105563e9d9b46b7b10",
         "responses": "2d25705e7b3e1db62f0e8f62776b2ff9adc686afef9666f936e5f9f4ded0417e"
       },
       "security.update_rule": {
@@ -2816,6 +3026,11 @@
         "request": "296e1738237cd43b49f70d84b5470064a4544c26537310d5c1f12c34dfe5419f",
         "responses": "1d5b05aa070db1791b8e3e3be661099588c5f889a04a4dd22b69ee926024d03c"
       },
+      "security.bulk_rule_action": {
+        "parameters": "ab7d2066b6e6441200c5e5968779cecdd1672fc57d12236105d0c3b1def27c64",
+        "request": "3e95f5f46adc8472053e478ac845e6eb9cbb64efd9eeca354b7b857c9db56c62",
+        "responses": "3d84ccaa98d7ad52a42dd72c8485fb9fb1ff33fcb08f43f23db57c9a04128a0b"
+      },
       "security.create_alerts_index": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -2851,15 +3066,35 @@
         "request": "f987b0461ff0e96af462aa9ea5459d9ca4b006c06d456f1a0a67e8865ee3356f",
         "responses": "393a961843d329c1c180cf2fb20f5a7c980cbb9e6897dd5794b24973f54e9d21"
       },
+      "security.install_prebuilt_rules": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "7ccfafe11419c8ea5b5e61a39bed2af2a0b0c9cab892e82e942d5b01d61a6dd2"
+      },
       "security.patch_rule": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "b1500644a5e04b73848a1fc829dddcf3e7c5c613cd6b630e1bc6609aa5a4e134",
         "responses": "1aad181afe9b5ffd7ee5ea21c9d48e74861f8fc41a4fce7a442697227ee67b75"
       },
+      "security.prebuilt_rules_status": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "6abc3c77f1f521e554c434dc615bf566cd0b6743ce28cebe4b7d6217ab374a08"
+      },
+      "security.preview_rule": {
+        "parameters": "bb9934ff2242922c3c0cb03f741cdea31bd3fa2818fe317de2356175e9330f83",
+        "request": "b7cc2d9b92b0731b443d93daf04663cecc3646730364f0a2cab8d695a5f74954",
+        "responses": "43b962d9bda96b8bfe81bda6cf9db908b0aea9ae2f76a39e35ae60e26e4c9874"
+      },
       "security.privileges": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
         "responses": "13c3ee3ed09a668be7078af8bc5f1d1c9251d9879b72c4ea527820758f1d9981"
+      },
+      "security.rule_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "responses": "609d1c1dc8068f9c6e701a6bb2de40d28d994b618854d456bae2e454b7b332d1"
       },
       "security.search_alerts": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -2869,6 +3104,16 @@
       "security.set_alert_status": {
         "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "request": "ecc3b08ce977eec12e8b6a42e13f23eb31e14fb14d1385aeaa63326da3145cfd",
+        "responses": "2d25705e7b3e1db62f0e8f62776b2ff9adc686afef9666f936e5f9f4ded0417e"
+      },
+      "security.update_alert_assignees": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "b95c96c0f8ed226449fdb0b50170c223a2a9a713e04e026dfd0543c2a550b8d1",
+        "responses": "f4ee66de1261c2039f47d2059ab223c8386315658fc55e2b1828048a029c0cd7"
+      },
+      "security.update_alert_tags": {
+        "parameters": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "request": "a82819a323570dc63b87d1258eb4283270a8ff98e2af65105563e9d9b46b7b10",
         "responses": "2d25705e7b3e1db62f0e8f62776b2ff9adc686afef9666f936e5f9f4ded0417e"
       },
       "security.update_rule": {

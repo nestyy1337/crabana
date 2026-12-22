@@ -11,7 +11,10 @@ use crabana::{
     fleet::{NewAgentPolicy, NewPackagePolicy, PackageRef},
     http::{Certificate, Credentials, Method, TransportBuilder, Url},
     roles::{ElasticsearchPrivileges, Feature, KibanaPrivilege, RoleDefinition},
-    security::{AlertStatus, QueryRule, RuleSelector},
+    security::{
+        AlertStatus, CloseReason, QueryRule, RuleEdit, RuleOperation, RuleSchedule, RuleSelection,
+        RuleSelector,
+    },
     spaces::Space,
 };
 
@@ -535,6 +538,77 @@ async fn detection_rules_crud_export_import_and_space_isolation() {
             .json()
             .await?;
         assert_eq!(updated.name, "Updated rule");
+
+        let preview = security
+            .preview_rule(&request, 1, "2026-01-01T00:00:00.000Z")
+            .send_json()
+            .await?;
+        assert!(preview.preview_id.is_some(), "{preview:?}");
+        assert_eq!(preview.logs.len(), 1, "{preview:?}");
+
+        // The deployment has no package with prebuilt rules to install.
+        let prebuilt = security.prebuilt_rules_status().send_json().await?;
+        assert_eq!(prebuilt.rules_custom_installed, 1, "{prebuilt:?}");
+
+        let everything = security
+            .bulk_rule_action(RuleSelection::All, RuleOperation::Delete)
+            .dry_run(true)
+            .send_json()
+            .await?;
+        assert_eq!(everything.attributes.summary.total, 1, "{everything:?}");
+
+        let edits = vec![
+            RuleEdit::add_tags(["krs-bulk"]),
+            RuleEdit::set_schedule(RuleSchedule::every(Duration::from_secs(600))?),
+        ];
+        let edited = security
+            .bulk_rule_action(
+                RuleSelection::Ids(vec![rule.id.clone()]),
+                RuleOperation::Edit(edits),
+            )
+            .send_json()
+            .await?;
+        assert_eq!(edited.attributes.summary.succeeded, 1, "{edited:?}");
+        let stored = &edited.attributes.results.updated[0];
+        assert_eq!(stored.tags, ["krs-bulk"]);
+        assert_eq!(stored.extra["interval"], "10m");
+        assert_eq!(stored.extra["from"], "now-660s");
+        assert_eq!(security.rule_tags().send_json().await?, ["krs-bulk"]);
+
+        let copied = security
+            .bulk_rule_action(
+                RuleSelection::Query(r#"alert.attributes.tags: "krs-bulk""#.into()),
+                RuleOperation::Duplicate {
+                    include_exceptions: false,
+                    include_expired_exceptions: false,
+                },
+            )
+            .send_json()
+            .await?;
+        let copy = &copied.attributes.results.created[0];
+        assert_ne!(copy.rule_id, rule.rule_id);
+
+        let removed = security
+            .bulk_rule_action(
+                RuleSelection::Ids(vec![copy.id.clone()]),
+                RuleOperation::Delete,
+            )
+            .send_json()
+            .await?;
+        assert_eq!(removed.attributes.results.deleted.len(), 1);
+
+        // One unknown rule turns the whole answer into HTTP 500.
+        let unknown = security
+            .bulk_rule_action(
+                RuleSelection::Ids(vec![uuid::Uuid::new_v4().to_string()]),
+                RuleOperation::Disable,
+            )
+            .send()
+            .await
+            .unwrap_err();
+        assert_eq!(unknown.status().unwrap().as_u16(), 500);
+        assert_eq!(unknown.message().as_deref(), Some("Bulk edit failed"));
+
         let missing = format!("unknown-{}", uuid::Uuid::new_v4());
         let export = security
             .export_rules()
@@ -647,6 +721,8 @@ async fn detection_rules_crud_export_import_and_space_isolation() {
 #[tokio::test]
 #[ignore = "requires a dedicated live Kibana deployment"]
 async fn security_cases_comments_and_version_conflicts() {
+    use serde_json::json;
+
     let root = client();
     let (space_id, client) = space(&root).await;
     let result: Result<()> = async {
@@ -703,6 +779,39 @@ async fn security_cases_comments_and_version_conflicts() {
             .send_json()
             .await?;
         assert_eq!((update.total, update.updated), (0, 0));
+
+        let update = client
+            .security()
+            .set_alert_status_by_query(
+                AlertStatus::Closed,
+                json!({"term": {"kibana.alert.uuid": "krs-test-no-such-alert"}}),
+            )
+            .reason(&CloseReason::FalsePositive)
+            .proceed_on_conflict(true)
+            .send_json()
+            .await?;
+        assert_eq!((update.total, update.updated), (0, 0));
+
+        // No rule has run in this space, so it has no alerts index.
+        let security = client.security();
+        let tagged = security
+            .update_alert_tags(["krs-test-no-such-alert"])
+            .add_tags(["krs"])
+            .send_json()
+            .await;
+        let assigned = security
+            .update_alert_assignees(["krs-test-no-such-alert"])
+            .assign(["u_krs"])
+            .send_json()
+            .await;
+        for update in [tagged, assigned] {
+            if kibana_at_least(9, 4) {
+                let update = update?;
+                assert_eq!((update.total, update.updated), (0, 0));
+            } else {
+                assert!(update.unwrap_err().is_not_found());
+            }
+        }
 
         cases.delete([&case.id]).send().await?;
         let error = cases.get(&case.id).send_json().await.unwrap_err();
