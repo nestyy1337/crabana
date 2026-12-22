@@ -216,7 +216,9 @@ impl<'a> Fleet<'a> {
         };
         let mut extra = output.extra.clone();
         if let Some(secrets) = extra.get_mut("secrets").and_then(Value::as_object_mut) {
-            secrets.retain(|name, _| !foreign.contains(&name.as_str()));
+            for name in foreign {
+                secrets.remove(*name);
+            }
         }
         let mut request = keep_secrets(request, &extra);
 
