@@ -149,8 +149,10 @@ pub struct FleetPage<T> {
 /// deletes stored secrets that an update does not mention.
 fn keep_secrets<'a>(request: Request<'a>, retrieved: &Map<String, Value>) -> Request<'a> {
     match retrieved.get("secrets") {
-        None | Some(Value::Null) => request,
-        Some(secrets) => request.field("secrets", secrets),
+        // Left out if empty, so that an empty object in the request always means
+        // that the caller removes the secrets.
+        Some(Value::Object(secrets)) if !secrets.is_empty() => request.field("secrets", secrets),
+        _ => request,
     }
 }
 
@@ -161,17 +163,22 @@ fn keep_secrets<'a>(request: Request<'a>, retrieved: &Map<String, Value>) -> Req
 /// another one remains. New `secrets` that leave one out are refused for the same
 /// reason; only an empty object removes them cleanly.
 fn set_field<'a>(request: Request<'a>, name: &str, value: impl Serialize) -> Request<'a> {
+    let none = json!({});
     let stored = request.json_body().map(|body| body["secrets"].clone());
     let request = request.field(name, value);
 
     let secrets = request.json_body().map(|body| &body["secrets"]);
-    if name == "secrets"
-        && secrets != Some(&json!({}))
-        && drops_secret(&stored.unwrap_or_default(), secrets.unwrap_or(&Value::Null))
-    {
-        return request.invalid(
-            "secrets must contain every stored secret; an empty object removes them all".into(),
-        );
+    if name == "secrets" && secrets != Some(&none) {
+        if stored.as_ref() == Some(&none) {
+            return request.invalid(
+                "secrets cannot be removed and set in one update; set them in a second one".into(),
+            );
+        }
+        if drops_secret(&stored.unwrap_or_default(), secrets.unwrap_or(&Value::Null)) {
+            return request.invalid(
+                "secrets must contain every stored secret; an empty object removes them all".into(),
+            );
+        }
     }
 
     let conflict = request.json_body().is_some_and(|body| match name {
@@ -189,14 +196,14 @@ fn set_field<'a>(request: Request<'a>, name: &str, value: impl Serialize) -> Req
 }
 
 /// Whether `new` leaves out a secret that `stored` has. A stored one is an object
-/// with its `id`.
+/// with its `id`. Kibana reads an empty string as a missing secret.
 fn drops_secret(stored: &Value, new: &Value) -> bool {
     match stored {
         Value::Null => false,
         Value::Object(nested) if !nested.contains_key("id") => nested
             .iter()
             .any(|(name, stored)| drops_secret(stored, &new[name])),
-        _ => new.is_null(),
+        _ => new.is_null() || new == "",
     }
 }
 

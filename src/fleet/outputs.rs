@@ -185,9 +185,10 @@ impl<'a> Fleet<'a> {
     /// retrieved. Retrieve the output just before changing it, so that they are
     /// current.
     ///
-    /// Leave `type` out unless you change it. When Kibana receives a `type`, it
+    /// Do not set `type` unless you change it. When Kibana receives a `type`, it
     /// also resets settings that belong to it and are missing from the request,
-    /// such as the preset.
+    /// such as the preset. For a Kafka output the builder sends it, together with
+    /// the settings that Kibana would then reset.
     ///
     /// Of an output configured in `kibana.yml`, only the settings its
     /// `allow_edit` names can change. If that output has secrets, Kibana before
@@ -217,13 +218,20 @@ impl<'a> Fleet<'a> {
         // When Kibana rewrites the encrypted fields, it stores TLS settings that
         // are missing from the request in a form it cannot read back.
         let mut kept = vec!["proxy_id", "ssl"];
-        // For a missing username or password, Kibana 9.0 to 9.4 stores null. After
-        // a change of authentication, 8.19 rejects the username it still stores.
-        if output.extra.get("auth_type").and_then(Value::as_str) == Some("user_pass") {
-            kept.extend(["auth_type", "username", "password"]);
+        match output.output_type.as_str() {
+            "kafka" => {
+                // With the type, every version clears a login that is left out.
+                // Without it, some keep the login and others clear half of it.
+                request = request.field("type", "kafka");
+                kept.push("sasl");
+                if output.extra.get("auth_type").and_then(Value::as_str) == Some("user_pass") {
+                    kept.extend(["auth_type", "username", "password"]);
+                }
+            }
+            // Sent so that `field` notices when a token is also set in `secrets`.
+            "remote_elasticsearch" => kept.extend(TOKENS),
+            _ => {}
         }
-        // Sent so that `field` notices when one of them is also set in `secrets`.
-        kept.extend(TOKENS);
 
         for name in kept {
             let is_secret = output
@@ -300,8 +308,9 @@ impl UpdateOutput<'_> {
         Self(self.0.field("is_default_monitoring", default))
     }
 
-    /// Selects a proxy, or none. Kafka outputs do not support one: Kibana ignores
-    /// it, and later patches also clear it.
+    /// Selects a proxy, or none. Do not select one for a Kafka output, which does
+    /// not support it. Earlier patches then replace the output's TLS settings with
+    /// those of the proxy, and later ones clear the proxy.
     pub fn proxy_id(self, id: Option<&str>) -> Self {
         Self(self.0.field("proxy_id", id))
     }
@@ -330,7 +339,8 @@ impl UpdateOutput<'_> {
     /// that the new value leaves out, but goes on referring to it in the output,
     /// so such a call fails before HTTP. An empty object removes all secrets. To
     /// remove one of several, do that first and set the others again in a second
-    /// update.
+    /// update. Kibana 8.19 refuses to remove the password of a Kafka output that
+    /// still uses it, so change `auth_type` in the same update.
     ///
     /// ```no_run
     /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
@@ -347,29 +357,23 @@ impl UpdateOutput<'_> {
         let value = request
             .json_body()
             .and_then(|body| body[name].as_str())
-            .map(str::to_owned);
+            .unwrap_or_default()
+            .to_owned();
         // Kibana rejects a login that the new type or authentication cannot use.
-        match (name, value.as_deref()) {
-            ("auth_type", Some(auth_type)) if auth_type != "user_pass" => {
-                request = request
-                    .without_field("username")
-                    .without_field("password")
-                    // Kibana clears a stored login only if the type is sent.
-                    .field("type", "kafka");
+        if name == "auth_type" && value != "user_pass" {
+            for name in ["username", "password"] {
+                request = request.without_field(name);
             }
-            ("type", Some(output_type)) => {
-                if output_type != "kafka" {
-                    for name in ["auth_type", "username", "password"] {
-                        request = request.without_field(name);
-                    }
-                }
-                if output_type != "remote_elasticsearch" {
-                    for name in TOKENS {
-                        request = request.without_field(name);
-                    }
-                }
+        }
+        if name == "type" && value != "kafka" {
+            for name in ["auth_type", "username", "password", "sasl"] {
+                request = request.without_field(name);
             }
-            _ => {}
+        }
+        if name == "type" && value != "remote_elasticsearch" {
+            for name in TOKENS {
+                request = request.without_field(name);
+            }
         }
         Self(request)
     }

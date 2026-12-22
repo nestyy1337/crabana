@@ -696,6 +696,7 @@ async fn fleet_output_secrets_survive_unrelated_changes() {
             .field("auth_type", "user_pass")?
             .field("username", "shipper")?
             .field("password", "one")?
+            .field("sasl", json!({"mechanism": "SCRAM-SHA-256"}))?
             .field("ssl", json!({"certificate": "public"}))?;
         let output = fleet.create_output(&definition).send_json().await?.item;
         let update = fleet.update_output(&output).field("topic", "changed");
@@ -703,6 +704,7 @@ async fn fleet_output_secrets_survive_unrelated_changes() {
         let output = fleet.get_output(&plain_id).send_json().await?.item;
         assert_eq!(output.extra["username"], "shipper");
         assert_eq!(output.extra["password"], "one");
+        assert_eq!(output.extra["sasl"]["mechanism"], "SCRAM-SHA-256");
         assert_eq!(output.extra["ssl"]["certificate"], "public");
 
         let update = fleet.update_output(&output).field("password", "two");
