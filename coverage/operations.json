@@ -458,7 +458,7 @@
     "operation_id": "get-fleet-agents",
     "scope": "Space",
     "contract": "partial",
-    "notes": "Page, page size, KQL, inactive agents and sorting; no metrics, status summary or point-in-time paging. Historical operation-level evidence used an empty fleet."
+    "notes": "Page, page size, KQL, inactive agents and sorting; pages() and items() switch to point-in-time paging past Kibana's offset limit. No metrics or status summary. Historical operation-level evidence used an empty fleet."
   },
   {
     "wrapper": "fleet.find_enrollment_keys",

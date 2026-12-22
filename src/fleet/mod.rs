@@ -119,6 +119,12 @@ pub struct FleetPage<T> {
     #[serde(rename = "perPage")]
     pub per_page: u32,
     pub total: u64,
+    /// The snapshot an agent page was read from.
+    #[serde(default, skip_serializing)]
+    pub(crate) pit: Option<String>,
+    /// The position after this page. Only agent pages carry one, from Kibana 9.1.
+    #[serde(default, rename = "nextSearchAfter", skip_serializing)]
+    pub(crate) next_search_after: Option<String>,
 }
 
 /// The Fleet API. Endpoints are grouped by resource in private modules and

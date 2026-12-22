@@ -1,9 +1,15 @@
 //! Enrolled agents and the actions submitted to them.
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::{Fleet, FleetPage, Item};
-use crate::{Scope, http::Method, pagination::paginated, request::endpoint};
+use crate::{
+    Request, Result, Scope,
+    http::Method,
+    pagination::{Paged, paginated},
+    request::endpoint,
+};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[non_exhaustive]
@@ -135,6 +141,21 @@ pub enum DiagnosticMetric {
 }
 
 impl<'a> Fleet<'a> {
+    /// One page of agents. Kibana refuses a page whose number times size is
+    /// above 10,000.
+    ///
+    /// When the last page would be refused, the streams, such as
+    /// [`FindAgents::items`], ask for the first page again and read the rest
+    /// through a cursor over a point-in-time snapshot. This needs Kibana 9.1 or
+    /// later; on older versions the stream fails at the limit, so narrow the
+    /// query with [`FindAgents::kuery`]. While reading through a cursor:
+    ///
+    /// - No more than five minutes may pass between two pages.
+    /// - Kibana computes `status` anew for each page. An agent that stops
+    ///   matching a `status` filter before its page is read is left out.
+    /// - Keep the default sort. Kibana fails with HTTP 400 at an agent without a
+    ///   value for the sort field, such as `last_checkin` on one that never
+    ///   checked in.
     pub fn find_agents(&self) -> FindAgents<'a> {
         FindAgents(
             self.0
@@ -507,4 +528,68 @@ include_inactive_setter!(
 );
 upgrade_setters!(UpgradeAgent, BulkUpgradeAgents);
 diagnostics_setters!(RequestAgentDiagnostics, BulkRequestAgentDiagnostics);
-paginated!(FindAgents => FleetPage<Agent>);
+paginated!(@streams FindAgents => FleetPage<Agent>);
+
+/// Kibana refuses an offset page whose number times size is above this, even
+/// when fewer agents remain.
+const OFFSET_LIMIT: u64 = 10_000;
+
+/// How long Elasticsearch keeps the snapshot between two pages. A caller that
+/// takes longer over one page gets an error for the next.
+const SNAPSHOT_KEEP_ALIVE: &str = "5m";
+
+impl<'a> Paged<'a> for FindAgents<'a> {
+    type Page = FleetPage<Agent>;
+
+    /// Reads by offset unless the first page shows that offsets cannot reach the
+    /// last one, then starts again on a point-in-time snapshot. Kibana 8.19 and
+    /// 9.0 have no snapshots and reject the parameters. They also never return
+    /// a cursor, so they keep offsets and fail at the limit.
+    fn fetch(self, page: u32) -> BoxFuture<'a, Result<Self::Page>> {
+        Box::pin(async move {
+            if self.0.has_param("pitId") {
+                let mut result = self.send_json().await?;
+                // Kibana does not number snapshot pages.
+                result.page = page;
+                return Ok(result);
+            }
+
+            let result = self.clone().page(page).send_json().await?;
+            let per_page = u64::from(result.per_page.max(1));
+            let last_page_end = result.total.div_ceil(per_page) * per_page;
+            if page > 1 || last_page_end <= OFFSET_LIMIT || result.next_search_after.is_none() {
+                return Ok(result);
+            }
+
+            let snapshot = self
+                .0
+                .param("page", page)
+                .param("openPit", true)
+                .param("pitKeepAlive", SNAPSHOT_KEEP_ALIVE);
+            Self(snapshot).send_json().await
+        })
+    }
+
+    fn after(self, previous: &Self::Page) -> Self {
+        // Kibana returns both with every page that has agents, or neither for offsets.
+        let (Some(snapshot), Some(cursor)) = (&previous.pit, &previous.next_search_after) else {
+            return self;
+        };
+        Self(
+            self.0
+                .without_param("page")
+                .param("pitKeepAlive", SNAPSHOT_KEEP_ALIVE)
+                .param("pitId", snapshot)
+                .param("searchAfter", cursor),
+        )
+    }
+
+    fn has_more(&self, page: &Self::Page, seen: u64) -> bool {
+        if page.pit.is_some() {
+            // The total shrinks when agents stop matching a `status` filter, so
+            // only a short page shows the end.
+            return page.items.len() as u64 >= u64::from(page.per_page);
+        }
+        seen < page.total
+    }
+}

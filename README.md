@@ -73,7 +73,7 @@ The [API documentation](https://docs.rs/crabana) covers each module's workflows 
 
 - Requests are never retried and redirects are never followed. See the crate documentation for which errors are safe to retry.
 - `Kibana::space` scopes space-aware routes to `/s/{space}`. Space, role and status routes are always global.
-- `find_*` methods return one page. `pages()` and `items()` stream the whole collection; Kibana pages by offset, so concurrent changes can skip or repeat items.
+- `find_*` methods return one page. `pages()` and `items()` stream the whole collection; Kibana pages by offset, so concurrent changes can skip or repeat items. Fleets too large for offsets are read through a cursor on Kibana 9.1 and later.
 - Rule and exception imports report per-object failures inside an HTTP 200 response.
 - A rule export can also succeed with missing rules. Use `send_export().await?.summary.missing_rules` to check before archiving it.
 - A finished Fleet action can contain failures. Use `wait_for_success` to reject them, then `wait_for_agent_policy` to confirm policy delivery after reassignment.
