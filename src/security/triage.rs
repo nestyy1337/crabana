@@ -47,7 +47,9 @@ impl fmt::Display for CloseReason {
 impl<'a> Security<'a> {
     /// Sets the workflow status of every alert matching an Elasticsearch query.
     /// Run the same query through [`Self::search_alerts`] first to see how many
-    /// alerts it selects.
+    /// alerts it selects, with
+    /// [`track_total_hits(true)`](super::SearchAlerts::track_total_hits), because
+    /// Kibana otherwise stops counting at 10,000.
     ///
     /// ```no_run
     /// use crabana::security::{AlertStatus, CloseReason};
