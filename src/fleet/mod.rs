@@ -154,18 +154,21 @@ fn keep_secrets<'a>(request: Request<'a>, retrieved: &Map<String, Value>) -> Req
     }
 }
 
-/// Sets a field of an update that sends stored secrets along, unless it holds a
-/// credential that is stored as a secret. Given both, Kibana fails or stores the
-/// two side by side. Dropping the reference here is no way out: Kibana deletes
-/// that secret, but goes on referring to it if another one remains.
+/// Sets a field of an update that sends stored secrets along, unless the update
+/// then has the same credential in a plain field and in `secrets`. Given both,
+/// Kibana fails or stores the two side by side. Dropping the reference here is
+/// no way out: Kibana deletes that secret, but goes on referring to it if
+/// another one remains.
 fn set_field<'a>(request: Request<'a>, name: &str, value: impl Serialize) -> Request<'a> {
     let request = request.field(name, value);
-    let conflict = request
-        .json_body()
-        .is_some_and(|body| repeats_secret(&body["secrets"][name], &body[name]));
+    let conflict = request.json_body().is_some_and(|body| match name {
+        "secrets" => repeats_secret(&body["secrets"], body),
+        _ => repeats_secret(&body["secrets"][name], &body[name]),
+    });
     if conflict {
         request.invalid(format!(
-            "{name} holds a credential that is stored as a secret; change it in secrets"
+            "setting {name} puts a credential both in a plain field and in secrets; \
+             remove it from one before setting it in the other"
         ))
     } else {
         request

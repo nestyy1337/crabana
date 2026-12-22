@@ -656,6 +656,7 @@ async fn fleet_output_secrets_survive_unrelated_changes() {
     let client = admin();
     let fleet = client.fleet();
     let id = uuid::Uuid::new_v4().to_string();
+    let plain_id = uuid::Uuid::new_v4().to_string();
 
     let result: Result<()> = async {
         let definition = NewOutput::new("kafka", &id, ["kafka.example:9092"])
@@ -663,6 +664,7 @@ async fn fleet_output_secrets_survive_unrelated_changes() {
             .field("topic", "logs")?
             .field("auth_type", "user_pass")?
             .field("username", "shipper")?
+            .field("ssl", json!({"certificate": "public"}))?
             .field("secrets", json!({"password": "one", "ssl": {"key": "two"}}))?;
         let output = fleet.create_output(&definition).send_json().await?.item;
         let stored = output.extra["secrets"].clone();
@@ -673,6 +675,8 @@ async fn fleet_output_secrets_survive_unrelated_changes() {
         let output = fleet.get_output(&id).send_json().await?.item;
         assert_eq!(output.extra["topic"], "changed");
         assert_eq!(output.extra["secrets"], stored);
+        assert_eq!(output.extra["username"], "shipper");
+        assert_eq!(output.extra["ssl"]["certificate"], "public");
 
         let mut secrets = stored.clone();
         secrets["ssl"]["key"] = json!("three");
@@ -683,14 +687,39 @@ async fn fleet_output_secrets_survive_unrelated_changes() {
         assert_eq!(changed["password"], stored["password"]);
         assert!(changed["ssl"]["key"]["id"].is_string(), "{changed}");
         assert_ne!(changed["ssl"]["key"], stored["ssl"]["key"]);
+        assert_eq!(output.extra["username"], "shipper");
+
+        // The same with a login that is not stored as a secret.
+        let definition = NewOutput::new("kafka", &plain_id, ["kafka.example:9092"])
+            .id(&plain_id)
+            .field("topic", "logs")?
+            .field("auth_type", "user_pass")?
+            .field("username", "shipper")?
+            .field("password", "one")?
+            .field("ssl", json!({"certificate": "public"}))?;
+        let output = fleet.create_output(&definition).send_json().await?.item;
+        let update = fleet.update_output(&output).field("topic", "changed");
+        update.send().await?;
+        let output = fleet.get_output(&plain_id).send_json().await?.item;
+        assert_eq!(output.extra["username"], "shipper");
+        assert_eq!(output.extra["password"], "one");
+        assert_eq!(output.extra["ssl"]["certificate"], "public");
+
+        let update = fleet.update_output(&output).field("password", "two");
+        update.send().await?;
+        let output = fleet.get_output(&plain_id).send_json().await?.item;
+        assert_eq!(output.extra["password"], "two");
+        assert_eq!(output.extra["ssl"]["certificate"], "public");
         Ok(())
     }
     .await;
 
     // Kibana reports an error here if a reference to a deleted secret is left.
     let deleted = fleet.delete_output(&id).send().await;
+    let plain_deleted = fleet.delete_output(&plain_id).send().await;
     result.unwrap();
     deleted.unwrap();
+    plain_deleted.unwrap();
 }
 
 async fn alerts_for(rule_id: &str) -> u64 {

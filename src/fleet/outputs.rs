@@ -177,9 +177,10 @@ impl<'a> Fleet<'a> {
     ///
     /// Kibana does more than leave out what a request does not mention: it
     /// deletes stored secrets, such as a TLS key, and depending on the version
-    /// and output type clears the proxy or the default flags. The builder
-    /// therefore sends these along as they were retrieved. Retrieve the output
-    /// just before changing it, so that they are current.
+    /// and output type clears the proxy, the default flags, the TLS settings or
+    /// a Kafka login. The builder therefore sends these along as they were
+    /// retrieved. Retrieve the output just before changing it, so that they are
+    /// current.
     ///
     /// Leave `type` out unless you change it. When Kibana receives a `type`, it
     /// also resets settings that belong to it and are missing from the request,
@@ -208,11 +209,26 @@ impl<'a> Fleet<'a> {
             .field("name", &output.name)
             .field("is_default", output.is_default)
             .field("is_default_monitoring", output.is_default_monitoring);
-        let request = match output.extra.get("proxy_id") {
-            None | Some(Value::Null) => request,
-            Some(proxy) => request.field("proxy_id", proxy),
-        };
-        UpdateOutput(keep_secrets(request, &output.extra))
+        let mut request = keep_secrets(request, &output.extra);
+
+        let retrieved = |name: &str| output.extra.get(name).filter(|value| !value.is_null());
+        // When Kibana rewrites the encrypted fields, it stores TLS settings that
+        // are missing from the request in a form it cannot read back.
+        let mut kept = vec!["proxy_id", "ssl"];
+        // For a missing username or password, Kibana 9.0 to 9.4 stores null.
+        if retrieved("username").is_some() {
+            kept.extend(["auth_type", "username"]);
+            let stored = retrieved("secrets").and_then(|secrets| secrets.get("password"));
+            if stored.is_none_or(Value::is_null) {
+                kept.push("password");
+            }
+        }
+        for name in kept {
+            if let Some(value) = retrieved(name) {
+                request = request.field(name, value);
+            }
+        }
+        UpdateOutput(request)
     }
 
     /// Kibana refuses to delete a default or preconfigured output. Agent
@@ -275,7 +291,8 @@ impl UpdateOutput<'_> {
         Self(self.0.field("is_default_monitoring", default))
     }
 
-    /// Selects a proxy, or none.
+    /// Selects a proxy, or none. Kafka outputs do not support one: Kibana ignores
+    /// it, and from 8.19.23, 9.4.8 and 9.5.5 on also clears it.
     pub fn proxy_id(self, id: Option<&str>) -> Self {
         Self(self.0.field("proxy_id", id))
     }
@@ -284,10 +301,16 @@ impl UpdateOutput<'_> {
     ///
     /// Up to 9.4, Kibana accepts a Kafka output's `username` only together with
     /// `auth_type`, and its `compression_level` only together with `compression`.
+    /// The builder sends `auth_type` along if the output already has a username.
+    /// Setting `auth_type` to anything but `user_pass`, or `type` to anything
+    /// but `kafka`, takes the login out of the request.
     ///
-    /// A credential that is stored as a secret, such as `password`,
-    /// `service_token` or the key in `ssl`, can only be changed through
-    /// `secrets`. Setting the plain field fails before HTTP.
+    /// A credential such as `password`, `service_token` or the key in `ssl` is
+    /// stored either in that plain field or in `secrets`. A call that would put
+    /// it in both fails before HTTP, so change it where it is. To move it, first
+    /// remove it from its old place, for example by setting `ssl` without the
+    /// key, and then set it in the new one. Kibana 8.19 cannot move a `password`
+    /// into `secrets`.
     ///
     /// Change one secret in a copy of the retrieved ones. Kibana deletes a secret
     /// that the new value leaves out, but goes on referring to it in the output.
@@ -304,7 +327,20 @@ impl UpdateOutput<'_> {
     /// # }
     /// ```
     pub fn field(self, name: &str, value: impl Serialize) -> Self {
-        Self(set_field(self.0, name, value))
+        let mut request = set_field(self.0, name, value);
+        let value = request.json_body().and_then(|body| body[name].as_str());
+        // Kibana rejects a login that the new type or authentication cannot use.
+        let unused: &[&str] = match (name, value) {
+            ("type", Some(output_type)) if output_type != "kafka" => {
+                &["auth_type", "username", "password"]
+            }
+            ("auth_type", Some(auth_type)) if auth_type != "user_pass" => &["username", "password"],
+            _ => &[],
+        };
+        for name in unused {
+            request = request.without_field(name);
+        }
+        Self(request)
     }
 }
 

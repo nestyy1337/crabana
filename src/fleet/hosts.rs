@@ -81,7 +81,9 @@ impl NewFleetServerHost {
         self
     }
 
-    /// Makes this the default host, replacing the current one.
+    /// Makes this the default host, replacing the current one. On Kibana 9.1 to
+    /// 9.4 that can delete the current one's TLS keys; see
+    /// [`UpdateFleetServerHost::is_default`].
     pub fn is_default(mut self, default: bool) -> Self {
         self.is_default = default;
         self
@@ -163,7 +165,9 @@ impl NewAgentDownloadSource {
         self
     }
 
-    /// Makes this the default source, replacing the current one.
+    /// Makes this the default source, replacing the current one. On Kibana 9.1 to
+    /// 9.3 that can delete the current one's TLS key; see
+    /// [`Fleet::update_agent_download_source`].
     pub fn is_default(mut self, default: bool) -> Self {
         self.is_default = default;
         self
@@ -277,6 +281,10 @@ impl<'a> Fleet<'a> {
     /// whole source, because Kibana needs the name and host, and stops using a
     /// default source as the default when `is_default` is left out.
     ///
+    /// Making another source the default on Kibana 9.1 to 9.3 deletes the TLS
+    /// key that the previous default stored as a secret. To keep it, first
+    /// update the previous default with `is_default` set to false.
+    ///
     /// ```no_run
     /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
     /// let fleet = client.fleet();
@@ -346,8 +354,12 @@ impl UpdateFleetServerHost<'_> {
     }
 
     /// Makes this the default host. Kibana accepts `false` for the current
-    /// default and is then left without one; make another host the default
-    /// instead.
+    /// default and is then left without one until another host is made the
+    /// default.
+    ///
+    /// Making another host the default on Kibana 9.1 to 9.4 deletes the TLS keys
+    /// that the previous default stored as secrets. To keep them, first set
+    /// `false` on the previous default, whose update sends its secrets along.
     pub fn is_default(self, default: bool) -> Self {
         Self(self.0.field("is_default", default))
     }
@@ -359,9 +371,9 @@ impl UpdateFleetServerHost<'_> {
 
     /// Sets any other field, such as `ssl`, which Kibana 9.1 and later support.
     ///
-    /// A key that is stored as a secret can only be changed through `secrets`, as
-    /// for [`UpdateOutput::field`](super::UpdateOutput::field). Setting it in
-    /// `ssl` fails before HTTP.
+    /// A key is stored either in `ssl` or in `secrets`. A call that would put it
+    /// in both fails before HTTP, as for
+    /// [`UpdateOutput::field`](super::UpdateOutput::field).
     pub fn field(self, name: &str, value: impl Serialize) -> Self {
         Self(set_field(self.0, name, value))
     }

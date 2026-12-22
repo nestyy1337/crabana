@@ -26,6 +26,77 @@ fn output() -> Value {
 }
 
 #[tokio::test]
+async fn kafka_updates_keep_the_login_and_tls_settings() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    let fleet = client.fleet();
+    let kafka = |credentials: Value| -> Output {
+        let mut output = json!({
+            "id": "kafka", "name": "Kafka", "type": "kafka", "hosts": ["kafka.example:9092"],
+            "is_default": false, "is_default_monitoring": false, "topic": "logs",
+            "auth_type": "user_pass", "username": "shipper", "ssl": {"certificate": "cert"}
+        });
+        let credentials = credentials.as_object().unwrap().clone();
+        output.as_object_mut().unwrap().extend(credentials);
+        serde_json::from_value(output).unwrap()
+    };
+    let unchanged = json!({
+        "name": "Kafka", "is_default": false, "is_default_monitoring": false,
+        "auth_type": "user_pass", "username": "shipper", "ssl": {"certificate": "cert"}
+    });
+    let with = |fields: Value| {
+        let mut body = unchanged.clone();
+        let fields = fields.as_object().unwrap().clone();
+        body.as_object_mut().unwrap().extend(fields);
+        body
+    };
+
+    // Kibana 9.0 to 9.4 would store null for a login that is left out.
+    let plain = kafka(json!({"password": "plain", "secrets": null}));
+    let secret = kafka(json!({"password": null, "secrets": {"password": {"id": "stored"}}}));
+    for (output, credential) in [
+        (&plain, json!({"password": "plain"})),
+        (&secret, json!({"secrets": {"password": {"id": "stored"}}})),
+    ] {
+        mock.json(json!({"item": output}));
+        let update = fleet.update_output(output).field("topic", "changed");
+        update.send().await.unwrap();
+        let mut expected = with(credential);
+        expected["topic"] = json!("changed");
+        mock.take().body(expected);
+    }
+
+    // It would reject one that the new authentication or type cannot use.
+    mock.json(json!({"item": plain}));
+    let update = fleet.update_output(&plain).field("auth_type", "ssl");
+    update.send().await.unwrap();
+    let mut expected = with(json!({"auth_type": "ssl"}));
+    expected.as_object_mut().unwrap().remove("username");
+    mock.take().body(expected);
+
+    mock.json(json!({"item": plain}));
+    let update = fleet
+        .update_output(&plain)
+        .hosts(["logstash.example:5044"])
+        .field("type", "logstash");
+    update.send().await.unwrap();
+    mock.take().body(json!({
+        "name": "Kafka", "is_default": false, "is_default_monitoring": false, "type": "logstash",
+        "hosts": ["logstash.example:5044"], "ssl": {"certificate": "cert"}
+    }));
+
+    // A plain password moves into the secrets once it is removed.
+    mock.json(json!({"item": plain}));
+    let update = fleet
+        .update_output(&plain)
+        .field("password", Value::Null)
+        .field("secrets", json!({"password": "secret"}));
+    update.send().await.unwrap();
+    let moved = json!({"password": null, "secrets": {"password": "secret"}});
+    mock.take().body(with(moved));
+}
+
+#[tokio::test]
 async fn fleet_server_hosts_keep_their_proxy_and_secrets_when_changed() {
     let mock = Mock::start().await;
     let client = mock.soc();
@@ -302,6 +373,22 @@ async fn output_updates_keep_what_kibana_would_reset_or_delete() {
         "password": "plain"
     }));
 
+    // The same credential is refused in either order.
+    for update in [
+        fleet
+            .update_output(&cold)
+            .field("password", "plain")
+            .field("secrets", json!({"password": "secret"})),
+        fleet
+            .update_output(&cold)
+            .field("secrets", json!({"password": "secret"}))
+            .field("password", "plain"),
+    ] {
+        let error = update.send().await.unwrap_err();
+        assert!(matches!(error, Error::InvalidRequest(_)), "{error:?}");
+    }
+    assert_eq!(mock.request_count(), 0);
+
     mock.json(json!({"state": "UNKNOWN", "message": "", "timestamp": ""}));
     let health = fleet.output_health("cold").send_json().await.unwrap();
     assert_eq!(health.state, "UNKNOWN");
@@ -341,8 +428,8 @@ async fn uninstall_tokens_are_listed_without_and_read_with_their_secret() {
         )
         .no_body();
 
-    for blank in ["", " \n"] {
-        let request = fleet.find_uninstall_tokens().policy_id(blank);
+    for unusable in ["", " \n", "prod eu"] {
+        let request = fleet.find_uninstall_tokens().policy_id(unusable);
         let error = request.send().await.unwrap_err();
         assert!(matches!(error, Error::InvalidRequest(_)), "{error:?}");
     }
