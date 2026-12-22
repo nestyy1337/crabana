@@ -3,8 +3,9 @@ use crabana::{
     Error, Kibana, Result,
     exceptions::{Entry, ListSelector, NewItem, NewList, Operator},
     fleet::{
-        ActionStatus, AgentActionStatus, AgentSelection, BulkActionResult, NewAgentPolicy,
-        NewOutput, NewPackagePolicy, PackageRef, PolicyInput, PolicyStream, UploadStatus,
+        ActionStatus, AgentActionStatus, AgentSelection, BulkActionResult, BulkUpdateAgentTags,
+        NewAgentPolicy, NewOutput, NewPackagePolicy, PackageRef, PolicyInput, PolicyStream,
+        UploadStatus,
     },
     http::{Certificate, Credentials, StatusCode, TransportBuilder, Url},
     poll::{PollOptions, WaitOutcome},
@@ -400,6 +401,46 @@ fn successful_action(action: &AgentActionStatus) {
     assert_eq!(action.nb_agents_failed, 0, "{action:?}");
 }
 
+/// Changes one Agent's tags and waits for the action to succeed.
+///
+/// Given agent IDs, Kibana runs a single `_update_by_query` and answers 400 when
+/// the Agent document changed since the last index refresh, which any check-in or
+/// acknowledgement can cause. Kibana retries only KQL selections itself.
+async fn update_tags(
+    client: &Kibana,
+    agent_id: &str,
+    change: impl Fn(BulkUpdateAgentTags<'_>) -> BulkUpdateAgentTags<'_>,
+) -> AgentActionStatus {
+    let fleet = client.fleet();
+    let mut attempts = 0;
+    let task = loop {
+        attempts += 1;
+        let request = fleet.bulk_update_agent_tags(ids(&[agent_id])).batch_size(1);
+
+        match change(request).send_json().await {
+            Ok(task) => break task,
+            Err(error)
+                if attempts < 10
+                    && error.status() == Some(StatusCode::BAD_REQUEST)
+                    && error
+                        .body()
+                        .is_some_and(|body| body.contains("Version conflict of 1 agents")) =>
+            {
+                // The index refreshes every second.
+                tokio::time::sleep(Duration::from_secs(1)).await;
+            }
+            Err(error) => panic!(
+                "Tag update failed on attempt {attempts}: {error:?} {:?}",
+                error.body()
+            ),
+        }
+    };
+
+    let action = wait_for_action(client, task).await;
+    successful_action(&action);
+    action
+}
+
 async fn agent_tags(client: &Kibana, agent_id: &str) -> Vec<String> {
     let agent = client
         .fleet()
@@ -457,18 +498,10 @@ async fn fleet_agent_bulk_actions_and_diagnostics() {
         Some(true)
     );
 
-    let task = fleet
-        .bulk_update_agent_tags(ids(&[&agent_id]))
-        .batch_size(1)
-        .add_tags(["owned-fixture"])
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    let tagged = wait_for_action(&client, task).await;
-    successful_action(&tagged);
+    let tagged = update_tags(&client, &agent_id, |request| {
+        request.add_tags(["owned-fixture"])
+    })
+    .await;
     let recent = fleet
         .agent_action_status()
         .latest(3600)
@@ -630,17 +663,10 @@ async fn fleet_agent_bulk_actions_and_diagnostics() {
         "{upgrade:?}"
     );
 
-    let task = fleet
-        .bulk_update_agent_tags(ids(&[&agent_id]))
-        .batch_size(1)
-        .remove_tags(["owned-fixture"])
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    successful_action(&wait_for_action(&client, task).await);
+    update_tags(&client, &agent_id, |request| {
+        request.remove_tags(["owned-fixture"])
+    })
+    .await;
     assert!(
         !agent_tags(&client, &agent_id)
             .await

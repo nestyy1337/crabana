@@ -64,6 +64,9 @@ services:
     image: ${AGENT_IMAGE:?}
     platform: linux/amd64
     hostname: fixture-agent
+    # Fleet Server can restart its listener just after it reports online. An Agent
+    # enrolling at that moment gets a 499, which it treats as final, and exits.
+    restart: on-failure
     environment:
       FLEET_ENROLL: "1"
       FLEET_URL: https://fleet-server:8220
@@ -79,6 +82,8 @@ services:
     image: ${AGENT_IMAGE:?}
     platform: linux/amd64
     hostname: fixture-agent-peer
+    # See `agent`.
+    restart: on-failure
     environment:
       FLEET_ENROLL: "1"
       FLEET_URL: https://fleet-server:8220
