@@ -207,7 +207,8 @@ impl Error {
         }
     }
 
-    /// The `message` field of a Kibana JSON error body, when present. It can
+    /// The `message` field of a Kibana JSON error body, when present. A list of
+    /// messages, as the detection engine sends, is joined with `; `. It can
     /// quote request values, such as a rule name or a rejected query.
     pub fn message(&self) -> Option<String> {
         let Self::Api { body, .. } = self else {
@@ -243,7 +244,15 @@ const REASON_LIMIT: usize = 300;
 
 pub(crate) fn body_message(body: &str) -> Option<String> {
     let value: Value = serde_json::from_str(body).ok()?;
-    value.get("message")?.as_str().map(str::to_owned)
+    match value.get("message")? {
+        Value::String(message) => Some(message.clone()),
+        // The detection engine lists its own validation failures.
+        Value::Array(messages) => {
+            let messages: Vec<&str> = messages.iter().filter_map(Value::as_str).collect();
+            (!messages.is_empty()).then(|| messages.join("; "))
+        }
+        _ => None,
+    }
 }
 
 /// Kibana's message as one line of at most [`REASON_LIMIT`] characters, so a

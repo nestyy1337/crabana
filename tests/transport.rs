@@ -176,6 +176,20 @@ async fn errors_keep_status_headers_bounded_body_and_kibana_message() {
     );
     assert!(!error.is_not_found() && !error.is_forbidden());
 
+    // The detection engine lists its own validation failures.
+    for (message, expected) in [
+        (json!(["first", "second"]), Some("first; second")),
+        (json!([]), None),
+        (json!({"nested": "text"}), None),
+    ] {
+        mock.reply(
+            400,
+            json!({"message": message, "status_code": 400}).to_string(),
+        );
+        let error = client.status().send().await.unwrap_err();
+        assert_eq!(error.message().as_deref(), expected);
+    }
+
     for (status, check) in [
         (404, Error::is_not_found as fn(&Error) -> bool),
         (403, Error::is_forbidden),
@@ -219,6 +233,16 @@ async fn display_error_messages_appends_a_sanitised_kibana_reason() {
     assert!(
         shown.ends_with(&format!(": {}...", "x".repeat(300))),
         "{shown}"
+    );
+
+    mock.reply(
+        400,
+        r#"{"message": ["no title", "no id"], "status_code": 400}"#,
+    );
+    let shown = client.status().send().await.unwrap_err().to_string();
+    assert_eq!(
+        shown,
+        "Kibana returned HTTP 400 Bad Request: no title; no id"
     );
 
     mock.reply(502, "<html>bad gateway</html>");
