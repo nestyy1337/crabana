@@ -66,13 +66,23 @@ async fn kafka_updates_keep_the_login_and_tls_settings() {
         mock.take().body(expected);
     }
 
-    // It would reject one that the new authentication or type cannot use.
+    // Kibana removes the old login only if the type is sent, and rejects one that
+    // the new authentication or type cannot use.
     mock.json(json!({"item": plain}));
     let update = fleet.update_output(&plain).field("auth_type", "ssl");
     update.send().await.unwrap();
-    let mut expected = with(json!({"auth_type": "ssl"}));
+    let mut expected = with(json!({"auth_type": "ssl", "type": "kafka"}));
     expected.as_object_mut().unwrap().remove("username");
     mock.take().body(expected);
+
+    let leftover = kafka(json!({"auth_type": "ssl"}));
+    mock.json(json!({"item": leftover}));
+    let update = fleet.update_output(&leftover).field("topic", "changed");
+    update.send().await.unwrap();
+    mock.take().body(json!({
+        "name": "Kafka", "is_default": false, "is_default_monitoring": false,
+        "ssl": {"certificate": "cert"}, "topic": "changed"
+    }));
 
     mock.json(json!({"item": plain}));
     let update = fleet
@@ -319,13 +329,13 @@ async fn output_updates_keep_what_kibana_would_reset_or_delete() {
         .is_default_monitoring(false)
         .proxy_id(None)
         .field("config_yaml", "bulk_max_size: 50")
-        .field("secrets", json!({"ssl": {"key": "new key"}}))
+        .field("secrets", json!({"password": "new password"}))
         .send()
         .await
         .unwrap();
     mock.take().body(json!({
         "name": "Colder", "is_default": true, "is_default_monitoring": false,
-        "proxy_id": null, "secrets": {"ssl": {"key": "new key"}},
+        "proxy_id": null, "secrets": {"password": "new password"},
         "config_yaml": "bulk_max_size: 50"
     }));
 
@@ -371,6 +381,51 @@ async fn output_updates_keep_what_kibana_would_reset_or_delete() {
     mock.take().body(json!({
         "name": "Cold", "is_default": false, "is_default_monitoring": true, "secrets": {},
         "password": "plain"
+    }));
+
+    // Kibana would delete the secret that is left out, but keep its reference.
+    for partial in [
+        json!({"password": "new"}),
+        json!({"password": "new", "ssl": {}}),
+        json!(null),
+    ] {
+        let update = fleet.update_output(&kafka).field("secrets", partial);
+        let error = update.send().await.unwrap_err();
+        assert!(matches!(error, Error::InvalidRequest(_)), "{error:?}");
+    }
+    assert_eq!(mock.request_count(), 0);
+
+    let mut rotated = kafka.extra["secrets"].clone();
+    rotated["password"] = json!("new");
+    mock.json(json!({"item": output()}));
+    let update = fleet
+        .update_output(&kafka)
+        .field("secrets", rotated.clone());
+    update.send().await.unwrap();
+    mock.take().body(json!({
+        "name": "Cold", "is_default": false, "is_default_monitoring": true, "secrets": rotated
+    }));
+
+    // A plain token of a remote cluster has to be removed before it can move.
+    let mut remote = output();
+    remote["type"] = json!("remote_elasticsearch");
+    remote["service_token"] = json!("plain");
+    remote["secrets"] = json!(null);
+    let remote: Output = serde_json::from_value(remote).unwrap();
+    let moved = json!({"service_token": "secret"});
+    let update = fleet.update_output(&remote).field("secrets", &moved);
+    let error = update.send().await.unwrap_err();
+    assert!(matches!(error, Error::InvalidRequest(_)), "{error:?}");
+    assert_eq!(mock.request_count(), 0);
+    mock.json(json!({"item": output()}));
+    let update = fleet
+        .update_output(&remote)
+        .field("service_token", Value::Null)
+        .field("secrets", &moved);
+    update.send().await.unwrap();
+    mock.take().body(json!({
+        "name": "Cold", "is_default": false, "is_default_monitoring": true,
+        "service_token": null, "secrets": moved
     }));
 
     // The same credential is refused in either order.
@@ -428,7 +483,7 @@ async fn uninstall_tokens_are_listed_without_and_read_with_their_secret() {
         )
         .no_body();
 
-    for unusable in ["", " \n", "prod eu"] {
+    for unusable in ["", " \n", "prod eu", "prod\n"] {
         let request = fleet.find_uninstall_tokens().policy_id(unusable);
         let error = request.send().await.unwrap_err();
         assert!(matches!(error, Error::InvalidRequest(_)), "{error:?}");

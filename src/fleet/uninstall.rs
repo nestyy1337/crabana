@@ -92,11 +92,11 @@ impl FindUninstallTokens<'_> {
     /// whose ID contains it. Kibana rejects IDs longer than 50 characters here.
     /// It ignores a blank one and returns the tokens of every policy, and it
     /// drops spaces, so that `prod eu` finds the policy `prodeu`. An ID that is
-    /// blank or contains a space therefore fails before HTTP.
+    /// blank or contains white space therefore fails before HTTP.
     pub fn policy_id(self, id: &str) -> Self {
         let request = self.0.param("policyId", id);
-        Self(if is_blank_query(id) || id.contains(' ') {
-            request.invalid("policyId must not be blank or contain a space".into())
+        Self(if is_blank_query(id) || id.contains(char::is_whitespace) {
+            request.invalid("policyId must not be blank or contain white space".into())
         } else {
             request
         })

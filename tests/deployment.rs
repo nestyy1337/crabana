@@ -710,6 +710,22 @@ async fn fleet_output_secrets_survive_unrelated_changes() {
         let output = fleet.get_output(&plain_id).send_json().await?.item;
         assert_eq!(output.extra["password"], "two");
         assert_eq!(output.extra["ssl"]["certificate"], "public");
+
+        // The login is gone after a change of authentication, and the output can
+        // still be changed.
+        let update = fleet.update_output(&output).field("auth_type", "ssl");
+        update.send().await?;
+        let output = fleet.get_output(&plain_id).send_json().await?.item;
+        for name in ["username", "password"] {
+            let left = output.extra.get(name).filter(|value| !value.is_null());
+            assert_eq!(left, None, "{name}");
+        }
+        let update = fleet.update_output(&output).field("topic", "again");
+        update.send().await?;
+        let output = fleet.get_output(&plain_id).send_json().await?.item;
+        assert_eq!(output.extra["auth_type"], "ssl");
+        assert_eq!(output.extra["topic"], "again");
+        assert_eq!(output.extra["ssl"]["certificate"], "public");
         Ok(())
     }
     .await;

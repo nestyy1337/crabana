@@ -7,6 +7,9 @@ use serde_json::{Map, Value};
 use super::{Fleet, Item, keep_secrets, set_field};
 use crate::{Result, Scope, http::Method, request::endpoint};
 
+/// The credentials of a remote Elasticsearch output.
+const TOKENS: [&str; 2] = ["service_token", "kibana_api_key"];
+
 /// An output returned by Fleet.
 ///
 /// `Debug` output omits the hosts and type-specific fields, which can hold
@@ -211,20 +214,26 @@ impl<'a> Fleet<'a> {
             .field("is_default_monitoring", output.is_default_monitoring);
         let mut request = keep_secrets(request, &output.extra);
 
-        let retrieved = |name: &str| output.extra.get(name).filter(|value| !value.is_null());
         // When Kibana rewrites the encrypted fields, it stores TLS settings that
         // are missing from the request in a form it cannot read back.
         let mut kept = vec!["proxy_id", "ssl"];
-        // For a missing username or password, Kibana 9.0 to 9.4 stores null.
-        if retrieved("username").is_some() {
-            kept.extend(["auth_type", "username"]);
-            let stored = retrieved("secrets").and_then(|secrets| secrets.get("password"));
-            if stored.is_none_or(Value::is_null) {
-                kept.push("password");
-            }
+        // For a missing username or password, Kibana 9.0 to 9.4 stores null. After
+        // a change of authentication, 8.19 rejects the username it still stores.
+        if output.extra.get("auth_type").and_then(Value::as_str) == Some("user_pass") {
+            kept.extend(["auth_type", "username", "password"]);
         }
+        // Sent so that `field` notices when one of them is also set in `secrets`.
+        kept.extend(TOKENS);
+
         for name in kept {
-            if let Some(value) = retrieved(name) {
+            let is_secret = output
+                .extra
+                .get("secrets")
+                .is_some_and(|secrets| secrets[name]["id"].is_string());
+            if let Some(value) = output.extra.get(name)
+                && !value.is_null()
+                && !is_secret
+            {
                 request = request.field(name, value);
             }
         }
@@ -292,18 +301,23 @@ impl UpdateOutput<'_> {
     }
 
     /// Selects a proxy, or none. Kafka outputs do not support one: Kibana ignores
-    /// it, and from 8.19.23, 9.4.8 and 9.5.5 on also clears it.
+    /// it, and later patches also clear it.
     pub fn proxy_id(self, id: Option<&str>) -> Self {
         Self(self.0.field("proxy_id", id))
     }
 
     /// Sets any other field, such as `ssl` or `config_yaml`.
     ///
-    /// Up to 9.4, Kibana accepts a Kafka output's `username` only together with
-    /// `auth_type`, and its `compression_level` only together with `compression`.
-    /// The builder sends `auth_type` along if the output already has a username.
-    /// Setting `auth_type` to anything but `user_pass`, or `type` to anything
-    /// but `kafka`, takes the login out of the request.
+    /// Up to 9.4, Kibana accepts some fields of a Kafka output only together with
+    /// another: `username` with `auth_type`, `compression_level` with
+    /// `compression`, and `connection_type` with an `auth_type` of `none`.
+    ///
+    /// Setting `auth_type` to anything but `user_pass` also removes the stored
+    /// username and plain password. A password in `secrets` stays until you
+    /// remove it there.
+    ///
+    /// Do not change the `type` of an output that has secrets. Kibana rejects
+    /// most of them for another type; create a new output instead.
     ///
     /// A credential such as `password`, `service_token` or the key in `ssl` is
     /// stored either in that plain field or in `secrets`. A call that would put
@@ -313,8 +327,10 @@ impl UpdateOutput<'_> {
     /// into `secrets`.
     ///
     /// Change one secret in a copy of the retrieved ones. Kibana deletes a secret
-    /// that the new value leaves out, but goes on referring to it in the output.
-    /// Only an empty object removes the secrets cleanly, all of them.
+    /// that the new value leaves out, but goes on referring to it in the output,
+    /// so such a call fails before HTTP. An empty object removes all secrets. To
+    /// remove one of several, do that first and set the others again in a second
+    /// update.
     ///
     /// ```no_run
     /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
@@ -328,17 +344,32 @@ impl UpdateOutput<'_> {
     /// ```
     pub fn field(self, name: &str, value: impl Serialize) -> Self {
         let mut request = set_field(self.0, name, value);
-        let value = request.json_body().and_then(|body| body[name].as_str());
+        let value = request
+            .json_body()
+            .and_then(|body| body[name].as_str())
+            .map(str::to_owned);
         // Kibana rejects a login that the new type or authentication cannot use.
-        let unused: &[&str] = match (name, value) {
-            ("type", Some(output_type)) if output_type != "kafka" => {
-                &["auth_type", "username", "password"]
+        match (name, value.as_deref()) {
+            ("auth_type", Some(auth_type)) if auth_type != "user_pass" => {
+                request = request
+                    .without_field("username")
+                    .without_field("password")
+                    // Kibana clears a stored login only if the type is sent.
+                    .field("type", "kafka");
             }
-            ("auth_type", Some(auth_type)) if auth_type != "user_pass" => &["username", "password"],
-            _ => &[],
-        };
-        for name in unused {
-            request = request.without_field(name);
+            ("type", Some(output_type)) => {
+                if output_type != "kafka" {
+                    for name in ["auth_type", "username", "password"] {
+                        request = request.without_field(name);
+                    }
+                }
+                if output_type != "remote_elasticsearch" {
+                    for name in TOKENS {
+                        request = request.without_field(name);
+                    }
+                }
+            }
+            _ => {}
         }
         Self(request)
     }

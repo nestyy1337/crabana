@@ -21,7 +21,7 @@
 //! Policy variables can hold credentials, so `Debug` output of package policies
 //! and their inputs omits variable values.
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::{Kibana, Request, Scope, http::Method, request::endpoint};
 
@@ -158,9 +158,22 @@ fn keep_secrets<'a>(request: Request<'a>, retrieved: &Map<String, Value>) -> Req
 /// then has the same credential in a plain field and in `secrets`. Given both,
 /// Kibana fails or stores the two side by side. Dropping the reference here is
 /// no way out: Kibana deletes that secret, but goes on referring to it if
-/// another one remains.
+/// another one remains. New `secrets` that leave one out are refused for the same
+/// reason; only an empty object removes them cleanly.
 fn set_field<'a>(request: Request<'a>, name: &str, value: impl Serialize) -> Request<'a> {
+    let stored = request.json_body().map(|body| body["secrets"].clone());
     let request = request.field(name, value);
+
+    let secrets = request.json_body().map(|body| &body["secrets"]);
+    if name == "secrets"
+        && secrets != Some(&json!({}))
+        && drops_secret(&stored.unwrap_or_default(), secrets.unwrap_or(&Value::Null))
+    {
+        return request.invalid(
+            "secrets must contain every stored secret; an empty object removes them all".into(),
+        );
+    }
+
     let conflict = request.json_body().is_some_and(|body| match name {
         "secrets" => repeats_secret(&body["secrets"], body),
         _ => repeats_secret(&body["secrets"][name], &body[name]),
@@ -172,6 +185,18 @@ fn set_field<'a>(request: Request<'a>, name: &str, value: impl Serialize) -> Req
         ))
     } else {
         request
+    }
+}
+
+/// Whether `new` leaves out a secret that `stored` has. A stored one is an object
+/// with its `id`.
+fn drops_secret(stored: &Value, new: &Value) -> bool {
+    match stored {
+        Value::Null => false,
+        Value::Object(nested) if !nested.contains_key("id") => nested
+            .iter()
+            .any(|(name, stored)| drops_secret(stored, &new[name])),
+        _ => new.is_null(),
     }
 }
 
