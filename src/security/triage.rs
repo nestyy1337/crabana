@@ -186,12 +186,17 @@ impl SetAlertStatusByQuery<'_> {
 
     /// Runtime fields the query refers to that the alerts index does not map.
     ///
-    /// Only Kibana 8.19, and 9.4 or later, support this. Kibana 9.0 to 9.3
-    /// ignore it without an error, so a condition on such a field matches
-    /// nothing, and a `must_not` around it excludes nothing: the update then
-    /// changes alerts it was meant to leave alone. The same happens on every
-    /// version for an alert on which the field's script fails, because Kibana
-    /// continues without a value. Kibana accepts up to 100 fields.
+    /// This needs Kibana 8.19.22, 9.4.8, 9.5.5 or a later patch of these minor
+    /// versions. Every other version, such as 9.3 or 9.5.4, ignores it without
+    /// an error. A condition on such a field then matches nothing, and a
+    /// `must_not` around it excludes nothing: the update changes alerts it was
+    /// meant to leave alone. Check the version first; searching for the alerts
+    /// does not show the problem, because searches support runtime fields
+    /// everywhere.
+    ///
+    /// The same happens on every version for an alert on which the field's
+    /// script fails, because Kibana continues without a value. Kibana accepts up
+    /// to 100 fields.
     pub fn runtime_mappings(self, mappings: impl Serialize) -> Self {
         Self(self.0.field("runtime_mappings", mappings))
     }
@@ -203,10 +208,12 @@ endpoint! {
 }
 
 impl UpdateAlertTags<'_> {
+    /// A second call replaces the tags of the first.
     pub fn add_tags<I: IntoIterator<Item = S>, S: Into<String>>(self, tags: I) -> Self {
         Self(self.0.nested_list("tags", "tags_to_add", tags))
     }
 
+    /// A second call replaces the tags of the first.
     pub fn remove_tags<I: IntoIterator<Item = S>, S: Into<String>>(self, tags: I) -> Self {
         Self(self.0.nested_list("tags", "tags_to_remove", tags))
     }
@@ -218,10 +225,12 @@ endpoint! {
 }
 
 impl UpdateAlertAssignees<'_> {
+    /// A second call replaces the users of the first.
     pub fn assign<I: IntoIterator<Item = S>, S: Into<String>>(self, profile_ids: I) -> Self {
         Self(self.0.nested_list("assignees", "add", profile_ids))
     }
 
+    /// A second call replaces the users of the first.
     pub fn unassign<I: IntoIterator<Item = S>, S: Into<String>>(self, profile_ids: I) -> Self {
         Self(self.0.nested_list("assignees", "remove", profile_ids))
     }

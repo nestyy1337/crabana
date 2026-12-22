@@ -177,7 +177,9 @@ impl<'a> Fleet<'a> {
     ///
     /// - No more than five minutes may pass between two pages.
     /// - Kibana computes `status` anew for each page. An agent that stops
-    ///   matching a `status` filter before its page is read is left out.
+    ///   matching before its page is read is left out. This also happens without
+    ///   a `status` filter, because Kibana leaves out inactive and unenrolled
+    ///   agents unless [`FindAgents::show_inactive`] is set.
     /// - Keep the default sort. Kibana fails with HTTP 400 at an agent without a
     ///   value for the sort field, such as `last_checkin` on one that never
     ///   checked in.
@@ -449,8 +451,11 @@ impl UnenrollAgent<'_> {
     }
 
     /// Marks the agent unenrolled immediately, without waiting for it to
-    /// acknowledge, and revokes its API keys. Kibana leaves keys for remote
-    /// Elasticsearch outputs to Fleet Server.
+    /// acknowledge, and revokes its API keys.
+    ///
+    /// A key for a remote Elasticsearch output stays valid until the agent next
+    /// contacts Fleet Server, which then revokes it. If the host is isolated or
+    /// compromised, revoke that key on the remote cluster yourself.
     pub fn revoke(self, revoke: bool) -> Self {
         Self(self.0.field("revoke", revoke))
     }
@@ -486,8 +491,8 @@ impl BulkUnenrollAgents<'_> {
     }
 
     /// Marks the agents unenrolled immediately, without waiting for them to
-    /// acknowledge, and revokes their API keys. Kibana leaves keys for remote
-    /// Elasticsearch outputs to Fleet Server.
+    /// acknowledge, and revokes their API keys, except those for remote
+    /// Elasticsearch outputs: see [`UnenrollAgent::revoke`].
     pub fn revoke(self, revoke: bool) -> Self {
         Self(self.0.field("revoke", revoke))
     }

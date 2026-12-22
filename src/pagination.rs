@@ -13,7 +13,10 @@
 //! most collections refuse to page past 10,000 results. These checks do not
 //! give a consistent snapshot. Two collections are read through a cursor
 //! instead: value lists, and, on Kibana 9.1 and later, fleets too large for
-//! offsets, see [`Fleet::find_agents`](crate::fleet::Fleet::find_agents).
+//! offsets, see [`Fleet::find_agents`](crate::fleet::Fleet::find_agents). The
+//! stream over such a fleet requests the first page twice and stops after a page
+//! that is not full. If a bounded one has read `total` agents when it reaches
+//! its limit, it sends one more request to find out whether any remain.
 //!
 //! Streams fetch pages as they are polled. Dropping a stream stops further
 //! requests. Starting a stream overrides a builder's selected page, but keeps
@@ -174,6 +177,12 @@ enum Cursor<B> {
         page: u32,
         seen: u64,
     },
+    /// The page limit and the total were reached together, but the builder
+    /// cannot rule out more items. Only an empty `page` shows that none remain.
+    AtLimit {
+        builder: B,
+        page: u32,
+    },
     /// More pages remain, but the page limit was reached.
     Limited,
     Done,
@@ -199,17 +208,22 @@ async fn next_page<'a, B: Paged<'a>>(
     cursor: Cursor<B>,
     max_pages: Option<u32>,
 ) -> Result<Option<(B::Page, Cursor<B>)>> {
+    let limit = Error::PageLimit {
+        max_pages: max_pages.unwrap_or_default(),
+    };
     let (builder, page, seen) = match cursor {
         Cursor::Next {
             builder,
             page,
             seen,
         } => (builder, page, seen),
-        Cursor::Limited => {
-            return Err(Error::PageLimit {
-                max_pages: max_pages.unwrap_or_default(),
-            });
+        Cursor::AtLimit { builder, page } => {
+            if builder.fetch(page).await?.items().is_empty() {
+                return Ok(None);
+            }
+            return Err(limit);
         }
+        Cursor::Limited => return Err(limit),
         Cursor::Done => return Ok(None),
     };
     let result = builder.clone().fetch(page).await?;
@@ -221,15 +235,19 @@ async fn next_page<'a, B: Paged<'a>>(
     }
     let count = result.items().len() as u64;
     let seen = seen.saturating_add(count);
+    let at_limit = max_pages.is_some_and(|max| page >= max);
     let next = match page.checked_add(1) {
         _ if count == 0 || !builder.has_more(&result, seen) => Cursor::Done,
-        _ if max_pages.is_some_and(|max| page >= max) => Cursor::Limited,
-        Some(page) => Cursor::Next {
+        Some(page) if at_limit && seen >= result.total() => Cursor::AtLimit {
+            builder: builder.after(&result),
+            page,
+        },
+        Some(page) if !at_limit => Cursor::Next {
             builder: builder.after(&result),
             page,
             seen,
         },
-        None => Cursor::Limited,
+        _ => Cursor::Limited,
     };
     Ok(Some((result, next)))
 }
