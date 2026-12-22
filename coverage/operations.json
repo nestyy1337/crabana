@@ -45,7 +45,7 @@
     "operation_id": "createCaseDefaultSpace",
     "scope": "Space",
     "contract": "partial",
-    "notes": "Typed severity, tags, connector and syncAlerts; assignees, category and custom fields only as caller-supplied JSON.",
+    "notes": "Typed severity, tags, connector and syncAlerts; assignees, category, custom fields and others through NewCase::field. Assignees need a Platinum license.",
     "live_evidence": {
       "outcome": "success",
       "test": "live.rs:security_cases_comments_and_version_conflicts"
@@ -477,7 +477,7 @@
     "operation_id": "post-fleet-agent-policies",
     "scope": "Space",
     "contract": "partial",
-    "notes": "Typed ID, name, namespace, description, monitoring, output and inactivity settings plus sys_monitoring; other settings only as caller-supplied JSON."
+    "notes": "Typed ID, name, namespace, description, monitoring, output and inactivity settings plus sys_monitoring; other settings through NewAgentPolicy::field."
   },
   {
     "wrapper": "fleet.create_enrollment_key",
@@ -521,7 +521,7 @@
     "operation_id": "post-fleet-package-policies",
     "scope": "Space",
     "contract": "partial",
-    "notes": "Optional stable ID, simplified inputs with JSON vars and full response for editing."
+    "notes": "Optional stable ID, simplified inputs and package variables as JSON, other settings through NewPackagePolicy::field, and full response for editing. Package variables are only tested offline, because no pinned package has any."
   },
   {
     "wrapper": "fleet.delete_agent",
@@ -936,7 +936,7 @@
     "operation_id": "put-fleet-agent-policies-agentpolicyid",
     "scope": "Space",
     "contract": "partial",
-    "notes": "Retrieved edits bind the policy ID, retain inactivity timeout and support null output clearing; generic bodies reject a supplied ID that differs from the path. Other settings only as caller-supplied JSON. Selecting an output requires Platinum. No optimistic concurrency check."
+    "notes": "Retrieved edits bind the policy ID, retain inactivity timeout and support null output clearing; generic bodies reject a supplied ID that differs from the path. Other settings through AgentPolicyEdit::field. Selecting an output requires Platinum. No optimistic concurrency check."
   },
   {
     "wrapper": "fleet.update_fleet_server_host",
@@ -1068,7 +1068,7 @@
     "operation_id": "CreateRule",
     "scope": "Space",
     "contract": "partial",
-    "notes": "Typed query, threshold, EQL and new terms rules with exception-list associations. Other rule types and options such as threshold cardinality require caller-supplied JSON.",
+    "notes": "Typed query, threshold, EQL and new terms rules with exception-list associations; other options through QueryRule::field. Other rule types, and threshold cardinality, require caller-supplied JSON.",
     "live_evidence": {
       "outcome": "success",
       "test": "live.rs:detection_rules_crud_export_import_and_space_isolation"
@@ -1268,7 +1268,7 @@
     "operation_id": "UpdateRule",
     "scope": "Space",
     "contract": "partial",
-    "notes": "Full replacement by id or rule_id. Typed query, threshold, EQL and new terms rules, or caller-supplied JSON.",
+    "notes": "Full replacement by id or rule_id. Typed query, threshold, EQL and new terms rules with other options through QueryRule::field, a retrieved rule through DetectionRule::to_replacement, or caller-supplied JSON.",
     "live_evidence": {
       "outcome": "success",
       "test": "live.rs:detection_rules_crud_export_import_and_space_isolation"

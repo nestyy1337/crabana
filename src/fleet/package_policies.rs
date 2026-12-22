@@ -5,7 +5,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{Fleet, FleetPage, Item};
-use crate::{Request, Scope, http::Method, pagination::paginated, request::endpoint};
+use crate::{
+    Request, Result, Scope,
+    http::{ExtraFields, Method},
+    pagination::paginated,
+    request::endpoint,
+};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -73,10 +78,15 @@ pub type SimplifiedPackagePolicy = PackagePolicy<BTreeMap<String, Value>>;
 
 impl PackagePolicy {
     /// A replacement for this policy in the full format. It keeps the current
-    /// inputs, variables and assignments until changed, and is bound to the
-    /// policy's ID and concurrency token.
+    /// inputs, variables, assignments and output until changed, and is bound to
+    /// the policy's ID and concurrency token.
     /// Sending an edit requires a nonempty version token; construction does not
     /// check it. Response-only `compiled_input` fields are removed from the inputs.
+    ///
+    /// Once an Enterprise license has ended, Kibana rejects an edit that sends an
+    /// output of the policy's own with HTTP 400. On Kibana 9, remove `output_id`
+    /// from [`extra`](Self::extra) before the edit, and the policy keeps its
+    /// output. On 8.19 it then loses it.
     ///
     /// ```
     /// use crabana::fleet::PackagePolicy;
@@ -106,6 +116,11 @@ impl PackagePolicy {
             enabled: self.enabled,
             package: self.package.clone(),
             policy_ids: self.policy_ids.clone(),
+            output_id: self
+                .extra
+                .get("output_id")
+                .filter(|id| !id.is_null())
+                .cloned(),
             inputs: editable_inputs(self.inputs.clone()),
             vars: self.vars.clone(),
             version: self.version.clone(),
@@ -158,6 +173,9 @@ pub struct PackagePolicyEdit {
     enabled: Option<bool>,
     package: PackageRef,
     policy_ids: Vec<String>,
+    /// Kibana 8.19 clears an output that is left out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    output_id: Option<Value>,
     inputs: Vec<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     vars: Option<Value>,
@@ -327,8 +345,10 @@ impl fmt::Debug for PolicyStream {
 
 /// A package policy in the simplified format, for [`Fleet::create_package_policy`]
 /// and, through [`replacing`](Self::replacing), [`Fleet::update_package_policy`].
-/// Unset inputs use package defaults. `Debug` output omits variable values.
-#[derive(Clone, Debug, Serialize)]
+/// Unset inputs use package defaults. `Debug` output shows only the names of
+/// variables and of the fields set with [`field`](Self::field), whose values can
+/// be credentials.
+#[derive(Clone, Serialize)]
 pub struct NewPackagePolicy {
     #[serde(skip_serializing_if = "Option::is_none")]
     id: Option<String>,
@@ -337,8 +357,28 @@ pub struct NewPackagePolicy {
     policy_ids: Vec<String>,
     package: PackageRef,
     inputs: BTreeMap<String, PolicyInput>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    vars: BTreeMap<String, Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     description: Option<String>,
+    #[serde(flatten)]
+    extra: ExtraFields,
+}
+
+impl fmt::Debug for NewPackagePolicy {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("NewPackagePolicy")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("namespace", &self.namespace)
+            .field("policy_ids", &self.policy_ids)
+            .field("package", &self.package)
+            .field("inputs", &self.inputs)
+            .field("vars", &VarNames(&self.vars))
+            .field("description", &self.description)
+            .field("extra", &self.extra)
+            .finish()
+    }
 }
 
 impl NewPackagePolicy {
@@ -350,7 +390,9 @@ impl NewPackagePolicy {
             policy_ids: Vec::new(),
             package,
             inputs: BTreeMap::new(),
+            vars: BTreeMap::new(),
             description: None,
+            extra: ExtraFields::default(),
         }
     }
 
@@ -367,6 +409,24 @@ impl NewPackagePolicy {
         self
     }
 
+    /// Sets a package-level variable, such as the URL and token that all inputs
+    /// of an integration share.
+    pub fn var(mut self, name: impl Into<String>, value: Value) -> Self {
+        self.vars.insert(name.into(), value);
+        self
+    }
+
+    /// Sets a field this type does not model, such as `output_id`, which needs an
+    /// Enterprise license, or `additional_datastreams_permissions`, which needs
+    /// Kibana 9.1. A field that the policy already sends, such as `name`, makes
+    /// the request fail with
+    /// [`Error::InvalidRequest`](crate::Error::InvalidRequest). For what an update
+    /// does with a field that is left out, see [`replacing`](Self::replacing).
+    pub fn field(mut self, name: &str, value: impl Serialize) -> Result<Self> {
+        self.extra.set(name, value)?;
+        Ok(self)
+    }
+
     /// Configures an input by name, such as `system-logfile`.
     pub fn input(mut self, name: impl Into<String>, input: PolicyInput) -> Self {
         self.inputs.insert(name.into(), input);
@@ -378,9 +438,24 @@ impl NewPackagePolicy {
         self
     }
 
-    /// Replaces the whole of package policy `id` with this definition. Existing
-    /// configuration this definition does not set reverts to package defaults;
-    /// to change a retrieved policy instead, use [`PackagePolicy::edit`].
+    /// Replaces package policy `id` with this definition. To change a retrieved
+    /// policy, prefer [`PackagePolicy::edit`], which keeps its inputs, variables,
+    /// agent policies and output, and leaves it disabled if it is.
+    ///
+    /// - Inputs and variables this definition does not set revert to package
+    ///   defaults, except where the policy locks them, which can also make the
+    ///   update fail. A description that is left out is kept.
+    /// - The policy belongs only to the agent policies set with
+    ///   [`policy_id`](Self::policy_id). Always set one: without any, Kibana
+    ///   removes the policy from all of them with an Enterprise license or an
+    ///   active trial, and fails with other licenses.
+    /// - A disabled policy is enabled again.
+    /// - Kibana keeps `additional_datastreams_permissions` when it is left out.
+    ///   Clear it with an empty list, because null leaves the permissions in
+    ///   place without an error.
+    /// - Kibana keeps `output_id` when it is left out, except on 8.19, which
+    ///   clears it. Clear it with null.
+    ///
     /// An explicit [`Self::id`] must match the replacement ID.
     pub fn replacing<'p>(&'p self, id: &'p str) -> PackagePolicyUpdate<'p> {
         PackagePolicyUpdate::Replace { id, policy: self }

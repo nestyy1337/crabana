@@ -97,6 +97,28 @@ impl fmt::Debug for Certificate {
     }
 }
 
+/// A client certificate and its private key, for deployments that require
+/// mutual TLS. `Debug` output shows neither.
+#[derive(Clone)]
+pub struct Identity(reqwest::Identity);
+
+impl Identity {
+    /// Reads the certificates and the unencrypted private key from one PEM text.
+    /// The client's own certificate must come before any intermediate ones. The
+    /// key can be anywhere.
+    pub fn from_pem(pem: &[u8]) -> Result<Self> {
+        reqwest::Identity::from_pem(pem).map(Self).map_err(|_| {
+            Error::Configuration("no PEM client certificate and private key found".into())
+        })
+    }
+}
+
+impl fmt::Debug for Identity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Identity([redacted])")
+    }
+}
+
 enum Proxy {
     System,
     Disabled,
@@ -114,6 +136,7 @@ pub struct TransportBuilder {
     timeout: Duration,
     connect_timeout: Duration,
     certificates: Vec<Certificate>,
+    identity: Option<Identity>,
     proxy: Proxy,
     response_limit: usize,
     display_error_messages: bool,
@@ -129,6 +152,7 @@ impl TransportBuilder {
             timeout: Duration::from_secs(60),
             connect_timeout: Duration::from_secs(10),
             certificates: Vec::new(),
+            identity: None,
             proxy: Proxy::System,
             response_limit: RESPONSE_LIMIT,
             display_error_messages: false,
@@ -171,6 +195,15 @@ impl TransportBuilder {
     /// Trusts an additional root certificate alongside the platform roots.
     pub fn root_certificate(mut self, certificate: Certificate) -> Self {
         self.certificates.push(certificate);
+        self
+    }
+
+    /// Presents a client certificate when the server asks for one.
+    ///
+    /// This does not replace [`auth`](Self::auth). Kibana can log users in by
+    /// certificate, but only for pages a browser opens, not for API requests.
+    pub fn identity(mut self, identity: Identity) -> Self {
+        self.identity = Some(identity);
         self
     }
 
@@ -247,6 +280,13 @@ impl TransportBuilder {
         for certificate in self.certificates {
             client = client.add_root_certificate(certificate.0);
         }
+
+        if let Some(identity) = self.identity {
+            // If another crate enables reqwest's `native-tls` feature, reqwest
+            // uses that backend by default, which refuses a PEM identity.
+            client = client.tls_backend_rustls().identity(identity.0);
+        }
+
         client = match self.proxy {
             Proxy::System => client,
             Proxy::Disabled => client.no_proxy(),
@@ -259,7 +299,7 @@ impl TransportBuilder {
         Ok(Transport {
             inner: Arc::new(Inner {
                 client: client.build().map_err(|_| {
-                    Error::Configuration("invalid TLS configuration or root certificate".into())
+                    Error::Configuration("invalid TLS configuration or certificate".into())
                 })?,
                 url,
                 headers,
@@ -284,6 +324,7 @@ impl fmt::Debug for TransportBuilder {
             .field("timeout", &self.timeout)
             .field("connect_timeout", &self.connect_timeout)
             .field("certificates", &self.certificates.len())
+            .field("identity", &self.identity)
             .field("proxy", &proxy)
             .field("response_limit", &self.response_limit)
             .field("display_error_messages", &self.display_error_messages)

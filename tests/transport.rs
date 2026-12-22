@@ -1070,3 +1070,44 @@ async fn decode_errors_and_response_debug_do_not_reveal_response_or_query_values
     );
     assert!(builder.build().is_err());
 }
+
+#[test]
+fn a_client_identity_needs_a_certificate_and_a_key() {
+    use crabana::http::Identity;
+
+    // Made for this test. It gives access to nothing.
+    const CERTIFICATE: &str = "-----BEGIN CERTIFICATE-----
+MIIBlDCCATmgAwIBAgIUJu/+9ba3HqyRrkSkQSaeQofkWT0wCgYIKoZIzj0EAwIw
+HjEcMBoGA1UEAwwTY3JhYmFuYSB0ZXN0IGNsaWVudDAgFw0yNjEyMjIwMjUwMzNa
+GA8yMTI2MTEyODAyNTAzM1owHjEcMBoGA1UEAwwTY3JhYmFuYSB0ZXN0IGNsaWVu
+dDBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABN8INQ8kbRsresN8ie11N9EP9H9Q
+2bmlBN7GoYybq9iJNjHxCR0RLgw8hC8AW9HeG2K/NMLxuHRW4u6+BhacBb+jUzBR
+MB0GA1UdDgQWBBQS5IQujImztC+5F1BRXx6UHFzgfjAfBgNVHSMEGDAWgBQS5IQu
+jImztC+5F1BRXx6UHFzgfjAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0kA
+MEYCIQDHLB81KrKcF7aPTWbF4YMyjTsGaaC/G98WgYTET4FtpwIhAPnqTy17vPW0
+JYKoxmakU6os6w9q01dZncw0c5leg7cu
+-----END CERTIFICATE-----
+";
+
+    const KEY: &str = "-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgvEZA5FiM81G+Hf6Q
+yp0n+bn7C/c0h5ziAl269bOmkbGhRANCAATfCDUPJG0bK3rDfIntdTfRD/R/UNm5
+pQTexqGMm6vYiTYx8QkdES4MPIQvAFvR3htivzTC8bh0VuLuvgYWnAW/
+-----END PRIVATE KEY-----
+";
+
+    for pem in [format!("{CERTIFICATE}{KEY}"), format!("{KEY}{CERTIFICATE}")] {
+        let identity = Identity::from_pem(pem.as_bytes()).unwrap();
+        assert!(!format!("{identity:?}").contains("PRIVATE"));
+        let url = Url::parse("https://kibana.example").unwrap();
+        TransportBuilder::new(url)
+            .identity(identity)
+            .build()
+            .unwrap();
+    }
+
+    for incomplete in ["", "not PEM", TEST_CA] {
+        let error = Identity::from_pem(incomplete.as_bytes()).unwrap_err();
+        assert!(matches!(error, Error::Configuration(_)), "{error:?}");
+    }
+}

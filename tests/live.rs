@@ -18,7 +18,7 @@ use crabana::{
     roles::{ElasticsearchPrivileges, Feature, KibanaPrivilege, RoleDefinition},
     security::{
         AlertStatus, CloseReason, QueryRule, RuleEdit, RuleOperation, RuleSchedule, RuleSelection,
-        RuleSelector,
+        RuleSelector, Threat, ThreatTechnique,
     },
     spaces::Space,
     value_lists::NewValueList,
@@ -197,6 +197,16 @@ async fn exception_lists_items_roundtrip_conflicts_and_spaces() {
             .map(|c| c.comment.as_str())
             .collect();
         assert_eq!(comments, ["Approved by SOC", "Re-reviewed"]);
+
+        let expiring = commented.edit().expire_time("2030-01-01T00:00:00.000Z");
+        let expiring = exceptions.update_item(&expiring).send_json().await?;
+        assert_eq!(
+            expiring.expire_time.as_deref(),
+            Some("2030-01-01T00:00:00.000Z")
+        );
+        let permanent = expiring.edit().clear_expire_time();
+        let permanent = exceptions.update_item(&permanent).send_json().await?;
+        assert_eq!(permanent.expire_time, None);
 
         let second = exceptions
             .create_item(&NewItem::new(
@@ -502,8 +512,20 @@ async fn detection_rules_crud_export_import_and_space_isolation() {
             "Integration test",
             "event.category: authentication and event.outcome: failure",
         )
-        .rule_id(format!("krs-test-{}", uuid::Uuid::new_v4()));
+        .rule_id(format!("krs-test-{}", uuid::Uuid::new_v4()))
+        .threat(
+            [Threat::mitre("TA0006", "Credential Access").with_technique(
+                ThreatTechnique::mitre("T1110", "Brute Force")
+                    .with_subtechnique("T1110.001", "Password Guessing"),
+            )],
+        )
+        .field("timestamp_override", "event.ingested")?;
         let rule = security.create_rule(&request).send().await?.json().await?;
+        assert_eq!(rule.extra["timestamp_override"], "event.ingested");
+        assert_eq!(
+            rule.extra["threat"][0]["technique"][0]["subtechnique"][0]["id"],
+            "T1110.001"
+        );
         assert!(!rule.enabled);
         assert_eq!(
             security
@@ -703,9 +725,26 @@ async fn detection_rules_crud_export_import_and_space_isolation() {
                 r#"authentication where event.outcome == "success""#,
             ),
         ] {
-            let request = definition.rule_id(format!("krs-{}", uuid::Uuid::new_v4()));
+            let request = definition
+                .rule_id(format!("krs-{}", uuid::Uuid::new_v4()))
+                .field(
+                    "required_fields",
+                    json!([{"name": "event.outcome", "type": "keyword"}]),
+                )?;
             let created = security.create_rule(&request).send_json().await?;
             assert_eq!(created.rule_type, request.rule_type());
+
+            let retrieved = security
+                .get_rule(RuleSelector::RuleId(&created.rule_id))
+                .send_json()
+                .await?;
+            // The response adds to `required_fields`, and an update must accept that.
+            let mut body = retrieved.to_replacement()?;
+            body.insert("note".into(), json!("Sent back"));
+            let sent_back = security.update_rule(&body).send_json().await?;
+            assert_eq!(sent_back.id, created.id);
+            assert_eq!(sent_back.query, created.query);
+            assert_eq!(sent_back.extra["note"], "Sent back");
 
             let replacement = request.tags(["managed"]);
             let updated = security.update_rule(&replacement).send_json().await?;
@@ -734,15 +773,16 @@ async fn security_cases_comments_and_version_conflicts() {
     let result: Result<()> = async {
         let cases = client.cases();
         let case = cases
-            .create(&NewCase::security(
-                "Authentication investigation",
-                "Synthetic integration test",
-            ))
+            .create(
+                &NewCase::security("Authentication investigation", "Synthetic integration test")
+                    .field("category", "Triage")?,
+            )
             .send()
             .await?
             .json()
             .await?;
         assert_eq!(case.owner, "securitySolution");
+        assert_eq!(case.extra["category"], "Triage");
         assert_eq!(cases.find().send().await?.json().await?.total, 1);
         let change = || {
             CasePatch::new(&case.id, &case.version)
@@ -920,7 +960,8 @@ async fn fleet_policy_and_integration_lifecycle() {
             .id(format!("krs-endpoints-{space_id}"))
             .description("Retain policy settings when renamed")
             .inactivity_timeout(3600)
-            .monitoring_enabled(["logs"]);
+            .monitoring_enabled(["logs"])
+            .field("unenroll_timeout", 86400)?;
         let policy = fleet
             .create_agent_policy(&request)
             .send()
@@ -937,7 +978,11 @@ async fn fleet_policy_and_integration_lifecycle() {
             .await?
             .item;
         assert_eq!(fetched.name, "Test SOC endpoints");
-        let renamed = fetched.edit()?.name("Updated SOC endpoints");
+        assert_eq!(fetched.extra["unenroll_timeout"], 86400);
+        let renamed = fetched
+            .edit()?
+            .name("Updated SOC endpoints")
+            .field("unenroll_timeout", 172_800)?;
         let updated = fleet
             .edit_agent_policy(&renamed)
             .send()
@@ -948,6 +993,7 @@ async fn fleet_policy_and_integration_lifecycle() {
         assert_eq!(updated.name, "Updated SOC endpoints");
         assert_eq!(updated.description, fetched.description);
         assert_eq!(updated.extra["inactivity_timeout"], 3600);
+        assert_eq!(updated.extra["unenroll_timeout"], 172_800);
         assert_eq!(updated.extra["monitoring_enabled"], json!(["logs"]));
         let matching_id = json!({
             "id": updated.id,
@@ -1054,8 +1100,13 @@ async fn fleet_policy_and_integration_lifecycle() {
             .policy_id(&policy.id)
             .description(description)
         };
+        let mut definition = integration("Integration test");
+        if kibana_at_least(9, 1) {
+            let permissions = ["logs-krs.audit-*"];
+            definition = definition.field("additional_datastreams_permissions", permissions)?;
+        }
         let attached = fleet
-            .create_package_policy(&integration("Integration test"))
+            .create_package_policy(&definition)
             .send()
             .await?
             .json()
@@ -1064,6 +1115,12 @@ async fn fleet_policy_and_integration_lifecycle() {
         assert_eq!(attached.package.name, "system");
         assert_eq!(attached.id, format!("krs-integration-{space_id}"));
         assert!(attached.version.is_some());
+        if kibana_at_least(9, 1) {
+            assert_eq!(
+                attached.extra["additional_datastreams_permissions"],
+                json!(["logs-krs.audit-*"])
+            );
+        }
 
         let preview = fleet
             .preview_package_policy_upgrade([&attached.id])
@@ -1104,13 +1161,25 @@ async fn fleet_policy_and_integration_lifecycle() {
             .update_package_policy(replaced.replacing(&attached.id))
             .send()
             .await?;
-        let current = fleet
+        let mut current = fleet
             .get_package_policy(&attached.id)
             .send()
             .await?
             .json()
             .await?
             .item;
+        if kibana_at_least(9, 1) {
+            let field = "additional_datastreams_permissions";
+            assert_eq!(current.extra[field], json!(["logs-krs.audit-*"]));
+            let cleared = integration("Updated integration test").field(field, json!([]))?;
+            fleet
+                .update_package_policy(cleared.replacing(&attached.id))
+                .send()
+                .await?;
+            let cleared = fleet.get_package_policy(&attached.id).send_json().await?;
+            assert_eq!(cleared.item.extra[field], json!([]));
+            current = cleared.item;
+        }
         let renamed = format!("krs-system-edited-{space_id}");
         let edited = fleet
             .update_package_policy(

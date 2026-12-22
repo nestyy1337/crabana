@@ -8,10 +8,12 @@ mod trace;
 mod transport;
 
 pub use body::Body;
-pub(crate) use body::to_json;
+pub(crate) use body::{ExtraFields, to_json};
 pub use http::{Method, StatusCode};
 pub use response::{Empty, Raw, Response};
-pub use transport::{Certificate, Credentials, DEFAULT_ADDRESS, Transport, TransportBuilder};
+pub use transport::{
+    Certificate, Credentials, DEFAULT_ADDRESS, Identity, Transport, TransportBuilder,
+};
 pub use url::Url;
 
 pub mod headers {

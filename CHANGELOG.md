@@ -28,6 +28,11 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 - Fleet outputs, Fleet Server hosts and agent download sources can be created, read, changed and deleted. `Fleet::output_health` reports an output's last state.
 - `Fleet::update_agent`, `delete_agent` and `agent_tags`; `upgrade_package_policies` and `preview_package_policy_upgrade`; `find_uninstall_tokens` and `get_uninstall_token`.
 - `Cases::update_comment`, `delete_comment`, `attach_file`, `push` and `find_by_alert`.
+- `QueryRule`, `NewCase`, `NewAgentPolicy`, `AgentPolicyEdit` and `NewPackagePolicy` have a `field` setter for options without a typed one, and `NewPackagePolicy::var` sets package-level variables.
+- `DetectionRule::to_replacement` turns a retrieved rule into a body for `Security::update_rule`.
+- `ItemEdit::clear_expire_time` makes an expiring exception permanent.
+- `ThreatTechnique::mitre` and `with_subtechnique`, and `Threat::with_technique`, for MITRE ATT&CK subtechniques.
+- `TransportBuilder::identity` presents a client certificate, for deployments with mutual TLS. API requests still need credentials.
 - `Fleet::reassign_agent_action` returns a trackable submission for one agent. `Fleet::wait_for_success` rejects dry runs, incomplete actions and partial failures.
 - `NewAgentPolicy::id` and `NewPackagePolicy::id` set stable IDs on creation.
 - `ResultExt::optional` maps only HTTP 404 to `None`. Exception entries and list references now support equality.
@@ -43,6 +48,7 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 - Docs no longer promise behaviour Kibana 9.5.5 does not have: package-policy updates are not rejected for a stale `version`, `Cases::find_comments` returns user comments only, and `Spaces::update` merges instead of replacing.
 - `RoleDefinition::new` takes `ElasticsearchPrivileges` instead of JSON. Space color and initials are fields rather than entries in `extra`. `Feature::privilege_names` includes minimal and sub-feature privileges.
 - Agent counts and embedded package policies are typed. Package policy inputs are a full array by default, including after creation and replacement. Request keyed, read-only inputs with `get_package_policy(id).simplified()`.
+- `CasePatch::field` refuses a value in which an object repeats a key. It used to keep the last one.
 - An explicit `QueryRule::exceptions_list(vec![])` sends an empty array instead of omitting the field.
 - `AgentActionStatuses::latest` converts its seconds to the milliseconds Kibana expects. Code that passed milliseconds to work around this must pass seconds.
 
@@ -53,6 +59,7 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 - `FindAgents::pages` and `items` read more than 10,000 agents on Kibana 9.1 and later, from a point-in-time snapshot.
 - Docs for `UnenrollAgent` and `BulkUnenrollAgents` had `force` and `revoke` confused: only `revoke` removes an agent immediately. `AgentActionStatuses::date` covers 24 hours, not everything since.
 - `Fleet::wait_for_agent_policy` rejects a stale revision higher than the target policy has reached. Equal revisions across policies remain indistinguishable in Kibana.
+- `PackagePolicy::edit` sends a policy's own output along. Kibana 8.19 clears an output that is left out, so any edit redirected the integration's data. Once an Enterprise license has ended, Kibana rejects such an edit; the docs of `edit` say how to avoid it.
 
 ## 0.1.0 - 2026-10-01
 

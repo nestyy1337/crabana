@@ -24,7 +24,7 @@ NON_ENDPOINTS = {
     "fleet.wait_for_action", "fleet.wait_for_agent_policy", "fleet.wait_for_upload", "security.total",
     "cases.as_str", "fleet.agent_version", "fleet.host_name", "fleet.tag_list", "roles.grant",
     "roles.privilege_names", "security.aggregation", "security.as_str",
-    "security.fields", "security.rule_type", "security.stable_id",
+    "security.fields", "security.rule_type", "security.stable_id", "security.to_replacement",
     "fleet.action_id", "fleet.succeeded", "fleet.reassign_agent_action", "fleet.wait_for_success",
     "value_lists.reference",
 }

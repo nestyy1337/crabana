@@ -34,6 +34,59 @@ async fn extra_patch_fields_preserve_case_identity_and_version() {
     }
 }
 
+#[test]
+fn an_extra_patch_field_may_not_repeat_a_key() {
+    #[derive(serde::Serialize)]
+    struct Connector {
+        id: &'static str,
+        #[serde(flatten)]
+        extra: Value,
+    }
+
+    let connector = Connector {
+        id: "jira",
+        extra: json!({"id": "other"}),
+    };
+    let error = CasePatch::new("a", "v1")
+        .field("connector", connector)
+        .unwrap_err();
+    assert!(
+        matches!(error, crabana::Error::InvalidRequest(_)),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn debug_output_names_extra_fields_without_their_values() {
+    use crabana::{
+        fleet::{AgentPolicy, NewAgentPolicy},
+        security::QueryRule,
+    };
+
+    let secret = json!({"api_key": "do-not-log-this-key"});
+    let policy: AgentPolicy = serde_json::from_value(json!({
+        "id": "p", "name": "P", "namespace": "default", "revision": 1, "inactivity_timeout": 60
+    }))
+    .unwrap();
+
+    let rule = QueryRule::new("Rule", "d", "*").field("actions", &secret);
+    let rule = rule.unwrap();
+    let case = NewCase::security("Case", "d").field("customFields", &secret);
+    let policy_edit = policy.edit().unwrap().field("overrides", &secret);
+    let new_policy = NewAgentPolicy::new("P", "default").field("overrides", &secret);
+
+    for (output, name) in [
+        (format!("{rule:?}"), "actions"),
+        (format!("{:?}", rule.fields()), "actions"),
+        (format!("{:?}", case.unwrap()), "customFields"),
+        (format!("{:?}", policy_edit.unwrap()), "overrides"),
+        (format!("{:?}", new_policy.unwrap()), "overrides"),
+    ] {
+        assert!(output.contains(name), "{output}");
+        assert!(!output.contains("do-not-log-this-key"), "{output}");
+    }
+}
+
 fn case(id: &str, status: &str) -> Value {
     json!({
         "id": id, "version": "WzEsMV0=", "title": "Brute force", "description": "d",
@@ -390,4 +443,28 @@ async fn cases_are_found_by_an_alert_they_contain() {
             &[("owner", "securitySolution"), ("owner", "cases")],
         )
         .no_body();
+}
+
+#[tokio::test]
+async fn new_cases_take_unmodeled_fields() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    let definition = NewCase::security("Phishing", "Reported by a user")
+        .field("category", "Phishing")
+        .unwrap()
+        .field("assignees", json!([{"uid": "u_analyst"}]))
+        .unwrap();
+    mock.json(case("c1", "open"));
+    client.cases().create(&definition).send().await.unwrap();
+    let body = mock.take().json();
+    assert_eq!(body["category"], "Phishing");
+    assert_eq!(body["assignees"][0]["uid"], "u_analyst");
+    assert_eq!(body["title"], "Phishing");
+
+    let repeated = NewCase::security("a", "b").field("title", "c").unwrap();
+    let error = client.cases().create(&repeated).send().await.unwrap_err();
+    assert!(
+        matches!(error, crabana::Error::InvalidRequest(_)),
+        "{error:?}"
+    );
 }

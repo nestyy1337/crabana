@@ -1,7 +1,7 @@
 use serde::Serialize;
 
 use super::{RiskScore, RuleSchedule, Severity};
-use crate::{Error, Result, exceptions::ListReference};
+use crate::{Error, Result, exceptions::ListReference, http::ExtraFields};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -48,17 +48,56 @@ impl Threat {
         }
     }
 
-    /// Appends a MITRE ATT&CK technique to this tactic.
-    pub fn technique(mut self, id: &str, name: &str) -> Self {
-        self.technique.push(ThreatTechnique {
-            technique: ThreatReference {
-                id: id.into(),
-                name: name.into(),
-                reference: format!("https://attack.mitre.org/techniques/{id}/"),
-            },
-            subtechnique: Vec::new(),
-        });
+    /// Appends a MITRE ATT&CK technique to this tactic. For a subtechnique such
+    /// as `T1110.001`, use [`Self::with_technique`].
+    pub fn technique(self, id: &str, name: &str) -> Self {
+        self.with_technique(ThreatTechnique::mitre(id, name))
+    }
+
+    /// Appends a technique with its subtechniques.
+    ///
+    /// ```
+    /// use crabana::security::{Threat, ThreatTechnique};
+    ///
+    /// let brute_force = ThreatTechnique::mitre("T1110", "Brute Force")
+    ///     .with_subtechnique("T1110.001", "Password Guessing");
+    /// let threat = Threat::mitre("TA0006", "Credential Access").with_technique(brute_force);
+    /// assert_eq!(
+    ///     threat.technique[0].subtechnique[0].reference,
+    ///     "https://attack.mitre.org/techniques/T1110/001/"
+    /// );
+    /// ```
+    pub fn with_technique(mut self, technique: ThreatTechnique) -> Self {
+        self.technique.push(technique);
         self
+    }
+}
+
+impl ThreatTechnique {
+    /// A MITRE ATT&CK technique, constructing its reference URL from its ID.
+    pub fn mitre(id: &str, name: &str) -> Self {
+        Self {
+            technique: mitre_technique(id, name),
+            subtechnique: Vec::new(),
+        }
+    }
+
+    /// Appends a subtechnique, given its full ID such as `T1110.001`.
+    pub fn with_subtechnique(mut self, id: &str, name: &str) -> Self {
+        self.subtechnique.push(mitre_technique(id, name));
+        self
+    }
+}
+
+fn mitre_technique(id: &str, name: &str) -> ThreatReference {
+    ThreatReference {
+        id: id.into(),
+        name: name.into(),
+        // A subtechnique's page is below its technique: T1110.001 is T1110/001.
+        reference: format!(
+            "https://attack.mitre.org/techniques/{}/",
+            id.replace('.', "/")
+        ),
     }
 }
 
@@ -111,6 +150,8 @@ pub struct QueryRule {
 }
 
 /// The configured fields of a [`QueryRule`], including defaults used on the wire.
+/// `Debug` output names the fields set with [`QueryRule::field`]. Serialize the
+/// rule to read their values.
 #[derive(Clone, Debug, Serialize)]
 #[non_exhaustive]
 pub struct RuleFields {
@@ -139,6 +180,8 @@ pub struct RuleFields {
     pub note: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_signals: Option<std::num::NonZeroU32>,
+    #[serde(flatten)]
+    extra: ExtraFields,
 }
 
 impl QueryRule {
@@ -183,6 +226,7 @@ impl QueryRule {
                 references: None,
                 note: None,
                 max_signals: None,
+                extra: ExtraFields::default(),
             },
         }
     }
@@ -369,6 +413,34 @@ impl QueryRule {
     pub fn note(mut self, note: impl Into<String>) -> Self {
         self.fields.note = Some(note.into());
         self
+    }
+
+    /// Sets a field this type does not model, such as `actions` or
+    /// `alert_suppression`. A field that the rule already sends, such as `name`,
+    /// makes the request fail with [`Error::InvalidRequest`]. `rule_id` is
+    /// refused here, because [`stable_id`](Self::stable_id) would not report it;
+    /// use [`rule_id`](Self::rule_id).
+    ///
+    /// Kibana accepts `alert_suppression` with any license, but suppresses alerts
+    /// only with a Platinum one.
+    ///
+    /// ```
+    /// use crabana::security::QueryRule;
+    /// use serde_json::{json, to_value};
+    ///
+    /// let rule = QueryRule::new("Failed logins", "Repeated failures", "event.outcome: failure")
+    ///     .field("alert_suppression", json!({"group_by": ["host.name"]}))?;
+    /// assert_eq!(to_value(&rule)?["alert_suppression"]["group_by"][0], "host.name");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn field(mut self, name: &str, value: impl Serialize) -> Result<Self> {
+        if name == "rule_id" {
+            return Err(Error::InvalidRequest(
+                "rule field \"rule_id\" is reserved".into(),
+            ));
+        }
+        self.fields.extra.set(name, value)?;
+        Ok(self)
     }
 
     /// The maximum number of alerts to generate per run.

@@ -838,3 +838,96 @@ async fn decoded_rules_keep_integer_risk_scores_and_typed_severity() {
     assert_eq!(back["risk_score"], json!(73));
     assert_eq!(back["severity"], "critical");
 }
+
+#[tokio::test]
+async fn rules_take_unmodeled_fields_but_not_a_second_value_for_a_modeled_one() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    let rule = || {
+        QueryRule::new(
+            "Failed logins",
+            "Repeated failures",
+            "event.outcome: failure",
+        )
+    };
+
+    mock.json(self::rule("r1"));
+    let actions = json!([{"id": "slack", "action_type_id": ".slack", "params": {}}]);
+    let extended = rule().field("actions", &actions).unwrap();
+    assert_eq!(serde_json::to_value(&extended).unwrap()["actions"], actions);
+    client
+        .security()
+        .create_rule(&extended)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(mock.take().json()["actions"], actions);
+
+    let repeated = rule().field("name", "Another name").unwrap();
+    let error = client
+        .security()
+        .create_rule(&repeated)
+        .send()
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&error, crabana::Error::InvalidRequest(message) if message.contains("\"name\"")),
+        "{error:?}"
+    );
+
+    // `stable_id` would not report it.
+    assert!(rule().field("rule_id", "failed-logins").is_err());
+
+    // An optional field can be set this way until its setter is used.
+    let note = rule().field("note", "Check the source.").unwrap();
+    assert_eq!(
+        serde_json::to_value(note).unwrap()["note"],
+        "Check the source."
+    );
+    assert_eq!(mock.request_count(), 0);
+}
+
+#[tokio::test]
+async fn a_retrieved_rule_becomes_a_replacement_without_response_fields() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    // A machine learning rule has no query, which decodes as `None`.
+    let stored = json!({
+        "id": "saved-object", "rule_id": "stable", "name": "Rare process", "description": "d",
+        "enabled": true, "severity": "low", "risk_score": 21, "type": "machine_learning",
+        "anomaly_threshold": 50, "machine_learning_job_id": ["job"], "tags": ["soc"],
+        "exceptions_list": [], "immutable": false, "revision": 4, "version": 2,
+        "rule_source": {"type": "internal"}, "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "soc", "updated_at": "2026-01-02T00:00:00Z", "updated_by": "soc",
+        "execution_summary": {"last_execution": {"status": "succeeded", "date": "d", "message": "m"}}
+    });
+    mock.json(stored.clone());
+    let rule = client
+        .security()
+        .get_rule(RuleSelector::RuleId("stable"))
+        .send_json()
+        .await
+        .unwrap();
+    mock.take();
+
+    let mut body = rule.to_replacement().unwrap();
+    body.insert("anomaly_threshold".into(), json!(75));
+    mock.json(stored);
+    client.security().update_rule(&body).send().await.unwrap();
+    mock.take()
+        .route("PUT", "/s/soc/api/detection_engine/rules", &[])
+        .body(json!({
+            "rule_id": "stable", "name": "Rare process", "description": "d", "enabled": true,
+            "severity": "low", "risk_score": 21, "type": "machine_learning",
+            "anomaly_threshold": 75, "machine_learning_job_id": ["job"], "tags": ["soc"],
+            "exceptions_list": [], "version": 2
+        }));
+
+    let mut repeated = rule;
+    repeated.extra.insert("name".into(), json!("Another name"));
+    let error = repeated.to_replacement().unwrap_err();
+    assert!(
+        matches!(error, crabana::Error::InvalidRequest(_)),
+        "{error:?}"
+    );
+}
