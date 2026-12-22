@@ -86,6 +86,8 @@ pub struct NewCase {
     tags: Vec<String>,
     connector: Value,
     settings: CaseSettings,
+    #[serde(flatten)]
+    extra: Map<String, Value>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -108,6 +110,7 @@ impl NewCase {
             tags: Vec::new(),
             connector: json!({"id": "none", "name": "none", "type": ".none", "fields": null}),
             settings: CaseSettings { sync_alerts: false },
+            extra: Map::new(),
         }
     }
 
@@ -136,6 +139,15 @@ impl NewCase {
     pub fn connector(mut self, connector: Value) -> Self {
         self.connector = connector;
         self
+    }
+
+    /// Sets a field this type does not model, such as `category`, `customFields`
+    /// or, with a Platinum license, `assignees`. A modeled field, such as `title`,
+    /// makes the request fail with [`Error::InvalidRequest`].
+    pub fn field(mut self, name: &str, value: impl Serialize) -> Result<Self> {
+        let value = crate::http::to_json(&value)?;
+        self.extra.insert(name.to_owned(), value);
+        Ok(self)
     }
 }
 
@@ -183,7 +195,8 @@ impl CasePatch {
     }
 
     /// Sets an additional patchable field. The case ID and concurrency version
-    /// are reserved; supply them through [`Self::new`].
+    /// are reserved; supply them through [`Self::new`]. Those names, and a value
+    /// in which an object repeats a key, fail with [`Error::InvalidRequest`].
     ///
     /// ```
     /// use crabana::{Error, cases::CasePatch};
@@ -203,7 +216,7 @@ impl CasePatch {
                 "case patch field {name:?} is reserved"
             )));
         }
-        Ok(self.set(name, serde_json::to_value(value).map_err(Error::serialize)?))
+        Ok(self.set(name, crate::http::to_json(&value)?))
     }
 
     fn set(mut self, key: &str, value: Value) -> Self {

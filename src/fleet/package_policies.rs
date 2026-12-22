@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{Fleet, FleetPage, Item};
-use crate::{Request, Scope, http::Method, pagination::paginated, request::endpoint};
+use crate::{Request, Result, Scope, http::Method, pagination::paginated, request::endpoint};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -327,8 +327,9 @@ impl fmt::Debug for PolicyStream {
 
 /// A package policy in the simplified format, for [`Fleet::create_package_policy`]
 /// and, through [`replacing`](Self::replacing), [`Fleet::update_package_policy`].
-/// Unset inputs use package defaults. `Debug` output omits variable values.
-#[derive(Clone, Debug, Serialize)]
+/// Unset inputs use package defaults. `Debug` output omits variable values and
+/// everything set with [`field`](Self::field), which can hold credentials.
+#[derive(Clone, Serialize)]
 pub struct NewPackagePolicy {
     #[serde(skip_serializing_if = "Option::is_none")]
     id: Option<String>,
@@ -337,8 +338,27 @@ pub struct NewPackagePolicy {
     policy_ids: Vec<String>,
     package: PackageRef,
     inputs: BTreeMap<String, PolicyInput>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    vars: BTreeMap<String, Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     description: Option<String>,
+    #[serde(flatten)]
+    extra: Map<String, Value>,
+}
+
+impl fmt::Debug for NewPackagePolicy {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("NewPackagePolicy")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("namespace", &self.namespace)
+            .field("policy_ids", &self.policy_ids)
+            .field("package", &self.package)
+            .field("inputs", &self.inputs)
+            .field("vars", &VarNames(&self.vars))
+            .field("description", &self.description)
+            .finish_non_exhaustive()
+    }
 }
 
 impl NewPackagePolicy {
@@ -350,7 +370,9 @@ impl NewPackagePolicy {
             policy_ids: Vec::new(),
             package,
             inputs: BTreeMap::new(),
+            vars: BTreeMap::new(),
             description: None,
+            extra: Map::new(),
         }
     }
 
@@ -365,6 +387,24 @@ impl NewPackagePolicy {
     pub fn policy_id(mut self, id: impl Into<String>) -> Self {
         self.policy_ids.push(id.into());
         self
+    }
+
+    /// Sets a package-level variable, such as the URL and token that all inputs
+    /// of an integration share.
+    pub fn var(mut self, name: impl Into<String>, value: Value) -> Self {
+        self.vars.insert(name.into(), value);
+        self
+    }
+
+    /// Sets a field this type does not model, such as `output_id`, which needs an
+    /// Enterprise license, or `additional_datastreams_permissions`, which needs
+    /// Kibana 9.1. A field that the policy already sends, such as `name`, makes
+    /// the request fail with
+    /// [`Error::InvalidRequest`](crate::Error::InvalidRequest).
+    pub fn field(mut self, name: &str, value: impl Serialize) -> Result<Self> {
+        let value = crate::http::to_json(&value)?;
+        self.extra.insert(name.to_owned(), value);
+        Ok(self)
     }
 
     /// Configures an input by name, such as `system-logfile`.

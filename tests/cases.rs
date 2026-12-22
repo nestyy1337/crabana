@@ -391,3 +391,27 @@ async fn cases_are_found_by_an_alert_they_contain() {
         )
         .no_body();
 }
+
+#[tokio::test]
+async fn new_cases_take_unmodeled_fields() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    let definition = NewCase::security("Phishing", "Reported by a user")
+        .field("category", "Phishing")
+        .unwrap()
+        .field("assignees", json!([{"uid": "u_analyst"}]))
+        .unwrap();
+    mock.json(case("c1", "open"));
+    client.cases().create(&definition).send().await.unwrap();
+    let body = mock.take().json();
+    assert_eq!(body["category"], "Phishing");
+    assert_eq!(body["assignees"][0]["uid"], "u_analyst");
+    assert_eq!(body["title"], "Phishing");
+
+    let repeated = NewCase::security("a", "b").field("title", "c").unwrap();
+    let error = client.cases().create(&repeated).send().await.unwrap_err();
+    assert!(
+        matches!(error, crabana::Error::InvalidRequest(_)),
+        "{error:?}"
+    );
+}

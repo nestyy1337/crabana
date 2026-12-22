@@ -151,6 +151,8 @@ pub struct NewAgentPolicy {
     data_output_id: Option<Option<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     inactivity_timeout: Option<u64>,
+    #[serde(flatten)]
+    extra: Map<String, Value>,
 }
 
 impl NewAgentPolicy {
@@ -163,6 +165,7 @@ impl NewAgentPolicy {
             monitoring_enabled: None,
             data_output_id: None,
             inactivity_timeout: None,
+            extra: Map::new(),
         }
     }
 
@@ -219,6 +222,19 @@ impl NewAgentPolicy {
     pub fn inactivity_timeout(mut self, seconds: u64) -> Self {
         self.inactivity_timeout = Some(seconds);
         self
+    }
+
+    /// Sets a field this type does not model, such as `unenroll_timeout` or
+    /// `fleet_server_host_id`. A field that the policy already sends, such as
+    /// `name`, makes the request fail with [`Error::InvalidRequest`].
+    ///
+    /// Kibana creates every policy without tamper protection. It ignores
+    /// `is_protected` here, or refuses it without a Platinum license. Set it
+    /// later with [`AgentPolicyEdit::field`].
+    pub fn field(mut self, name: &str, value: impl Serialize) -> Result<Self> {
+        let value = crate::http::to_json(&value)?;
+        self.extra.insert(name.to_owned(), value);
+        Ok(self)
     }
 }
 
@@ -283,6 +299,16 @@ impl AgentPolicyEdit {
     pub fn inactivity_timeout(mut self, seconds: u64) -> Self {
         self.policy = self.policy.inactivity_timeout(seconds);
         self
+    }
+
+    /// Sets any other field, as [`NewAgentPolicy::field`] does.
+    ///
+    /// Tamper protection, `is_protected`, needs a Platinum license. Kibana also
+    /// turns it off without an error unless the policy has an Elastic Defend
+    /// integration, so check the returned policy.
+    pub fn field(mut self, name: &str, value: impl Serialize) -> Result<Self> {
+        self.policy = self.policy.field(name, value)?;
+        Ok(self)
     }
 }
 

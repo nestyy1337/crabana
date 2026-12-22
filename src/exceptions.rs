@@ -789,6 +789,13 @@ impl ItemEdit {
         self
     }
 
+    /// Removes the expiry, so that the item applies until it is deleted.
+    pub fn clear_expire_time(mut self) -> Self {
+        // Kibana drops the stored time when the field is left out.
+        self.expire_time = None;
+        self
+    }
+
     pub fn meta(mut self, meta: Map<String, Value>) -> Self {
         self.meta = Some(meta);
         self

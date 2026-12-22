@@ -761,3 +761,15 @@ fn items_decode_who_created_and_last_changed_them() {
     assert_eq!(item.updated_at.as_deref(), Some("2026-11-08T13:00:00.000Z"));
     assert!(!item.extra.contains_key("updated_by"));
 }
+
+#[test]
+fn an_edit_keeps_or_removes_the_expiry() {
+    let mut stored = item_json("a");
+    stored["expire_time"] = json!("2030-01-01T00:00:00.000Z");
+    let item: ExceptionItem = serde_json::from_value(stored).unwrap();
+
+    let kept = serde_json::to_value(item.edit()).unwrap();
+    assert_eq!(kept["expire_time"], "2030-01-01T00:00:00.000Z");
+    let cleared = serde_json::to_value(item.edit().clear_expire_time()).unwrap();
+    assert!(cleared.get("expire_time").is_none());
+}

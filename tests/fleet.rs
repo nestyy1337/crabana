@@ -1185,3 +1185,44 @@ fn untagged_agents_have_an_empty_tag_list() {
     assert_eq!(agent.tag_list(), &[] as &[String]);
     assert_eq!(agent.agent_version(), Some("9.5.5"));
 }
+
+#[test]
+fn policies_take_unmodeled_fields_and_package_variables() {
+    let created = NewAgentPolicy::new("Linux", "default")
+        .field("fleet_server_host_id", "dmz")
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(created).unwrap(),
+        json!({"name": "Linux", "namespace": "default", "fleet_server_host_id": "dmz"})
+    );
+
+    let mut stored = policy("p1");
+    stored["inactivity_timeout"] = json!(3600);
+    let stored: AgentPolicy = serde_json::from_value(stored).unwrap();
+    let edit = stored
+        .edit()
+        .unwrap()
+        .field("unenroll_timeout", 86400)
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(edit).unwrap(),
+        json!({"name": "SOC Linux", "namespace": "default", "inactivity_timeout": 3600,
+               "unenroll_timeout": 86400})
+    );
+
+    let package = NewPackagePolicy::new("okta", "default", PackageRef::new("okta", "3.0.0"))
+        .var("api_key", json!("do-not-log-this-key"))
+        .field(
+            "additional_datastreams_permissions",
+            json!(["logs-soc.audit-*"]),
+        )
+        .unwrap();
+    let debug = format!("{package:?}");
+    assert!(debug.contains("api_key") && !debug.contains("do-not-log-this-key"));
+    let body = serde_json::to_value(package).unwrap();
+    assert_eq!(body["vars"], json!({"api_key": "do-not-log-this-key"}));
+    assert_eq!(
+        body["additional_datastreams_permissions"][0],
+        "logs-soc.audit-*"
+    );
+}

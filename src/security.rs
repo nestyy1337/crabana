@@ -240,6 +240,61 @@ pub struct DetectionRule {
     pub extra: Map<String, Value>,
 }
 
+/// Fields Kibana sets on a rule. The body of an update has none of them, except
+/// for `id`, which selects the rule and excludes `rule_id`.
+const RESPONSE_ONLY_FIELDS: &[&str] = &[
+    "id",
+    "created_at",
+    "created_by",
+    "updated_at",
+    "updated_by",
+    "execution_summary",
+    "immutable",
+    "revision",
+    "rule_source",
+];
+
+impl DetectionRule {
+    /// This rule as a body for [`Security::update_rule`], to change and send
+    /// back. It selects the rule by its `rule_id` and leaves out the fields that
+    /// Kibana sets itself.
+    ///
+    /// Kibana does not check whether the rule changed since it was read. To
+    /// change a few fields, prefer [`Security::patch_rule`], which leaves the
+    /// others alone.
+    ///
+    /// Fails with [`Error::InvalidRequest`] if `extra` repeats a modeled
+    /// field that has a value.
+    ///
+    /// ```no_run
+    /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
+    /// use crabana::security::RuleSelector;
+    /// use serde_json::json;
+    ///
+    /// let security = client.security();
+    /// let rule = security.get_rule(RuleSelector::RuleId("failed-logins")).send_json().await?;
+    /// let mut body = rule.to_replacement()?;
+    /// body.insert("index".into(), json!(["logs-*", "winlogbeat-*"]));
+    /// security.update_rule(&body).send().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn to_replacement(&self) -> Result<Map<String, Value>> {
+        let Value::Object(rule) = crate::http::to_json(self)? else {
+            unreachable!("a struct serializes as an object");
+        };
+
+        // Kibana rejects null for a field this type sets to `None`.
+        let body = rule
+            .into_iter()
+            .filter(|(name, value)| {
+                !value.is_null() && !RESPONSE_ONLY_FIELDS.contains(&name.as_str())
+            })
+            .collect();
+        Ok(body)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct RuleExecutionSummary {
