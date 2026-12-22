@@ -254,8 +254,8 @@ impl AgentActionStatuses<'_> {
         Self(self.0.param("date", date))
     }
 
-    /// Only actions from the last `seconds`, without policy changes. Kibana
-    /// ignores zero and returns every action.
+    /// Only actions from the last `seconds`, without policy changes. Zero turns
+    /// this filter off.
     pub fn latest(self, seconds: u32) -> Self {
         // The parameter is in milliseconds, which the OpenAPI document does not say.
         Self(self.0.param("latest", u64::from(seconds) * 1000))
