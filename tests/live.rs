@@ -1161,7 +1161,7 @@ async fn fleet_policy_and_integration_lifecycle() {
             .update_package_policy(replaced.replacing(&attached.id))
             .send()
             .await?;
-        let current = fleet
+        let mut current = fleet
             .get_package_policy(&attached.id)
             .send()
             .await?
@@ -1178,12 +1178,8 @@ async fn fleet_policy_and_integration_lifecycle() {
                 .await?;
             let cleared = fleet.get_package_policy(&attached.id).send_json().await?;
             assert_eq!(cleared.item.extra[field], json!([]));
+            current = cleared.item;
         }
-        let current = fleet
-            .get_package_policy(&attached.id)
-            .send_json()
-            .await?
-            .item;
         let renamed = format!("krs-system-edited-{space_id}");
         let edited = fleet
             .update_package_policy(

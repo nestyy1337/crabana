@@ -59,7 +59,7 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 - `FindAgents::pages` and `items` read more than 10,000 agents on Kibana 9.1 and later, from a point-in-time snapshot.
 - Docs for `UnenrollAgent` and `BulkUnenrollAgents` had `force` and `revoke` confused: only `revoke` removes an agent immediately. `AgentActionStatuses::date` covers 24 hours, not everything since.
 - `Fleet::wait_for_agent_policy` rejects a stale revision higher than the target policy has reached. Equal revisions across policies remain indistinguishable in Kibana.
-- `PackagePolicy::edit` sends a policy's own output along. Kibana 8.19 clears an output that is left out, so any edit redirected the integration's data.
+- `PackagePolicy::edit` sends a policy's own output along. Kibana 8.19 clears an output that is left out, so any edit redirected the integration's data. Once an Enterprise license has ended, Kibana rejects such an edit; the docs of `edit` say how to avoid it.
 
 ## 0.1.0 - 2026-10-01
 

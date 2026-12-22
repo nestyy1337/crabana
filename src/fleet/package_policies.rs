@@ -83,6 +83,11 @@ impl PackagePolicy {
     /// Sending an edit requires a nonempty version token; construction does not
     /// check it. Response-only `compiled_input` fields are removed from the inputs.
     ///
+    /// Once an Enterprise license has ended, Kibana rejects an edit that sends an
+    /// output of the policy's own with HTTP 400. On Kibana 9, remove `output_id`
+    /// from [`extra`](Self::extra) before the edit, and the policy keeps its
+    /// output. On 8.19 it then loses it.
+    ///
     /// ```
     /// use crabana::fleet::PackagePolicy;
     /// use serde_json::{from_value, json, to_value};
@@ -437,8 +442,9 @@ impl NewPackagePolicy {
     /// policy, prefer [`PackagePolicy::edit`], which keeps its inputs, variables,
     /// agent policies and output, and leaves it disabled if it is.
     ///
-    /// - Most inputs and variables this definition does not set revert to package
-    ///   defaults. A package can exempt some of them.
+    /// - Inputs and variables this definition does not set revert to package
+    ///   defaults, except where the policy locks them, which can also make the
+    ///   update fail. A description that is left out is kept.
     /// - The policy belongs only to the agent policies set with
     ///   [`policy_id`](Self::policy_id). Always set one: without any, Kibana
     ///   removes the policy from all of them with an Enterprise license or an
