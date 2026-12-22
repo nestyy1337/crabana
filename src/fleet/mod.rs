@@ -149,8 +149,8 @@ pub struct FleetPage<T> {
 /// deletes stored secrets that an update does not mention.
 fn keep_secrets<'a>(request: Request<'a>, retrieved: &Map<String, Value>) -> Request<'a> {
     match retrieved.get("secrets") {
-        None | Some(Value::Null) => request,
-        Some(secrets) => request.field("secrets", secrets),
+        Some(Value::Object(secrets)) if !secrets.is_empty() => request.field("secrets", secrets),
+        _ => request,
     }
 }
 

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{Fleet, Item, keep_secrets, set_field};
-use crate::{Request, Result, Scope, http::Method, request::endpoint};
+use crate::{Result, Scope, http::Method, request::endpoint};
 
 /// An output returned by Fleet.
 ///
@@ -205,14 +205,27 @@ impl<'a> Fleet<'a> {
             .field("name", &output.name)
             .field("is_default", output.is_default)
             .field("is_default_monitoring", output.is_default_monitoring);
-        let mut request = keep_secrets(request, &output.extra);
+
+        // Kibana goes on listing the secrets of a type the output used to have, and
+        // rejects them. Leaving these out deletes nothing.
+        let foreign: &[&str] = match output.output_type.as_str() {
+            "kafka" => &["service_token"],
+            "remote_elasticsearch" => &["password"],
+            "elasticsearch" | "logstash" => &["password", "service_token"],
+            _ => &[],
+        };
+        let mut extra = output.extra.clone();
+        if let Some(secrets) = extra.get_mut("secrets").and_then(Value::as_object_mut) {
+            secrets.retain(|name, _| !foreign.contains(&name.as_str()));
+        }
+        let mut request = keep_secrets(request, &extra);
 
         // When Kibana rewrites the encrypted fields, it stores TLS settings that
         // are missing from the request in a form it cannot read back.
         let mut kept = vec!["proxy_id", "ssl"];
         // For a missing username or password, Kibana 9.0 to 9.4 stores null. With
         // another authentication they reject a login, and later versions keep it.
-        if output.extra.get("auth_type").and_then(Value::as_str) == Some("user_pass") {
+        if extra.get("auth_type").and_then(Value::as_str) == Some("user_pass") {
             kept.extend(["auth_type", "username", "password"]);
         }
         // Sent so that `field` notices when the token is also set in `secrets`.
@@ -221,7 +234,7 @@ impl<'a> Fleet<'a> {
         }
 
         for name in kept {
-            if let Some(value) = output.extra.get(name).filter(|value| !value.is_null()) {
+            if let Some(value) = extra.get(name).filter(|value| !value.is_null()) {
                 request = request.field(name, value);
             }
         }
@@ -295,29 +308,38 @@ impl UpdateOutput<'_> {
         Self(self.0.field("proxy_id", id))
     }
 
+    /// Changes how a Kafka output authenticates: `none`, `user_pass`, `ssl` or
+    /// `kerberos`. Only for Kafka outputs.
+    ///
+    /// Removes the current username, plain password and SASL mechanism, so set new
+    /// ones after this call. A password in `secrets` stays until you remove it
+    /// there.
+    pub fn auth_type(self, auth_type: &str) -> Self {
+        let request = self.0.without_field("username").without_field("password");
+        // Kibana clears a stored login only if it receives the type.
+        Self(request.field("auth_type", auth_type).field("type", "kafka"))
+    }
+
     /// Sets any other field, such as `ssl` or `config_yaml`.
     ///
     /// Up to 9.4, Kibana accepts some fields of a Kafka output only together with
-    /// another: `username` with `auth_type`, `compression_level` with
-    /// `compression`, and `connection_type` with an `auth_type` of `none`.
+    /// another: `username` with [`auth_type`](Self::auth_type), `compression_level`
+    /// with `compression`, and `connection_type` with an `auth_type` of `none`.
     ///
-    /// Changing `auth_type` from `user_pass` also removes the stored username and
-    /// plain password, so set it before a new login. A password in `secrets` stays
-    /// until you remove it there.
-    ///
-    /// Do not change the `type`; create a new output instead. Kibana rejects
-    /// settings of the old type, and goes on returning its secrets, which can make
-    /// later updates fail with HTTP 400.
+    /// `auth_type` fails before HTTP here; use its own method. So does `type`,
+    /// because Kibana resets or rejects the settings of the old one. Create a new
+    /// output instead.
     ///
     /// A credential such as `password`, `service_token` or the key in `ssl` is
     /// stored either in that plain field or in `secrets`. A call that would put
     /// it in both fails before HTTP. To move it, first remove it from its old
-    /// place. Kibana 8.19 cannot move a `password` into `secrets`.
+    /// place. Kibana 8.19 cannot move a `password` into `secrets`. On 9.5, the
+    /// builder does not notice a plain password next to a client certificate.
     ///
     /// `secrets` are added to the stored ones. An empty object removes them all;
     /// to remove one of several, do that and set the others again in a second
     /// update. Kibana 8.19 refuses to remove the password of a Kafka output that
-    /// still uses it, so change `auth_type` in the same update.
+    /// still uses it, so change the authentication in the same update.
     ///
     /// ```no_run
     /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
@@ -329,20 +351,11 @@ impl UpdateOutput<'_> {
     /// # }
     /// ```
     pub fn field(self, name: &str, value: impl Serialize) -> Self {
-        let user_pass = |request: &Request<'_>| {
-            request
-                .json_body()
-                .is_some_and(|body| body["auth_type"] == "user_pass")
-        };
-        let had_login = user_pass(&self.0);
-        let request = set_field(self.0, name, value);
-        if !had_login || user_pass(&request) {
-            return Self(request);
+        if matches!(name, "type" | "auth_type") {
+            let message = format!("{name} of an output cannot be changed with `field`");
+            return Self(self.0.invalid(message));
         }
-        // Kibana rejects the login with another authentication, and clears the
-        // stored one only if it receives the type.
-        let request = request.without_field("username").without_field("password");
-        Self(request.field("type", "kafka"))
+        Self(set_field(self.0, name, value))
     }
 }
 

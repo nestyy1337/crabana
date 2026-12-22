@@ -714,7 +714,7 @@ async fn fleet_output_secrets_survive_unrelated_changes() {
 
         // The login is gone after a change of authentication, and the output can
         // still be changed.
-        let update = fleet.update_output(&output).field("auth_type", "ssl");
+        let update = fleet.update_output(&output).auth_type("ssl");
         update.send().await?;
         let output = fleet.get_output(&plain_id).send_json().await?.item;
         for name in ["username", "password"] {
@@ -745,6 +745,13 @@ async fn fleet_output_secrets_survive_unrelated_changes() {
             assert_eq!(output.extra["username"], "shipper");
             assert_eq!(output.extra["password"], "three");
             assert_eq!(output.extra["sasl"]["mechanism"], "PLAIN");
+
+            let update = fleet.update_output(&output).auth_type("none");
+            update.send().await?;
+            let output = fleet.get_output(&plain_id).send_json().await?.item;
+            for name in ["username", "password", "sasl"] {
+                assert!(output.extra.get(name).is_none_or(Value::is_null), "{name}");
+            }
         }
         Ok(())
     }

@@ -70,40 +70,58 @@ async fn kafka_updates_keep_the_login_and_tls_settings() {
     // Kibana rejects a login that the new authentication cannot use, and clears the
     // stored one only if it receives the type.
     mock.json(json!({"item": plain}));
-    let update = fleet.update_output(&plain).field("auth_type", "ssl");
+    let update = fleet.update_output(&plain).auth_type("ssl");
     update.send().await.unwrap();
     let mut expected = with(json!({"auth_type": "ssl", "type": "kafka"}));
     expected.as_object_mut().unwrap().remove("username");
     mock.take().body(expected);
 
-    // Without the type, Kibana 9.5 keeps a login next to a client certificate, and
-    // accepts the secret of a type the output no longer has.
-    let changed = json!({
-        "auth_type": "ssl", "password": "plain", "secrets": {"service_token": {"id": "old"}}
-    });
-    let output = kafka(changed);
-    mock.json(json!({"item": output}));
-    let update = fleet.update_output(&output).name("Renamed");
+    // Without the type, Kibana 9.5 keeps a login next to a client certificate.
+    let both = kafka(json!({"auth_type": "ssl", "password": "plain"}));
+    mock.json(json!({"item": both}));
+    let update = fleet.update_output(&both).name("Renamed");
     update.send().await.unwrap();
     mock.take().body(json!({
         "name": "Renamed", "is_default": false, "is_default_monitoring": false,
-        "ssl": {"certificate": "cert"}, "secrets": {"service_token": {"id": "old"}}
+        "ssl": {"certificate": "cert"}
+    }));
+
+    // Kibana still lists the secret of an output that used to be a remote cluster,
+    // but rejects it.
+    let old = json!({"id": "old"});
+    let changed = kafka(json!({
+        "secrets": {"password": {"id": "stored"}, "service_token": old}
+    }));
+    mock.json(json!({"item": changed}));
+    fleet.update_output(&changed).send().await.unwrap();
+    mock.take()
+        .body(with(json!({"secrets": {"password": {"id": "stored"}}})));
+    let changed = kafka(json!({"auth_type": "none", "secrets": {"service_token": old}}));
+    mock.json(json!({"item": changed}));
+    fleet.update_output(&changed).send().await.unwrap();
+    mock.take().body(json!({
+        "name": "Kafka", "is_default": false, "is_default_monitoring": false,
+        "ssl": {"certificate": "cert"}
     }));
 
     // Up to 9.1 Kibana keeps the token of an output that used to be a remote
-    // cluster, and rejects it for the new type. Such an output must not turn into
-    // a Kafka one either.
+    // cluster, and rejects it for the new type.
     let logstash = kafka(json!({
         "type": "logstash", "hosts": ["logstash.example:5044"], "service_token": "leftover",
         "auth_type": null, "username": null, "sasl": null
     }));
     mock.json(json!({"item": logstash}));
-    let update = fleet.update_output(&logstash).field("auth_type", "ssl");
-    update.send().await.unwrap();
+    fleet.update_output(&logstash).send().await.unwrap();
     mock.take().body(json!({
         "name": "Kafka", "is_default": false, "is_default_monitoring": false,
-        "ssl": {"certificate": "cert"}, "auth_type": "ssl"
+        "ssl": {"certificate": "cert"}
     }));
+    for name in ["type", "auth_type"] {
+        let update = fleet.update_output(&logstash).field(name, "ssl");
+        let error = update.send().await.unwrap_err();
+        assert!(matches!(error, Error::InvalidRequest(_)), "{error:?}");
+    }
+    assert_eq!(mock.request_count(), 0);
 
     // A plain password moves into the secrets once it is removed.
     mock.json(json!({"item": plain}));
@@ -163,7 +181,7 @@ async fn fleet_server_hosts_keep_their_proxy_and_secrets_when_changed() {
         .unwrap();
     mock.take().route("PUT", &route, &[]).body(json!({
         "proxy_id": "egress", "secrets": {"ssl": {"key": {"id": "stored-key"}}},
-        "host_urls": ["https://new.example:8220"]
+        "ssl": {"certificate": "do-not-log-this-key"}, "host_urls": ["https://new.example:8220"]
     }));
 
     mock.json(json!({"item": host(None)}));
@@ -181,11 +199,20 @@ async fn fleet_server_hosts_keep_their_proxy_and_secrets_when_changed() {
         "is_default": true, "ssl": {"client_auth": "required"}
     }));
 
-    let update = fleet
-        .update_fleet_server_host(&edge)
-        .field("ssl", json!({"key": "new key"}));
-    let error = update.send().await.unwrap_err();
-    assert!(matches!(error, Error::InvalidRequest(_)), "{error:?}");
+    let mut plain = edge.clone();
+    plain.extra["ssl"] = json!({"key": "plain"});
+    plain.extra["secrets"] = json!({"ssl": {"es_key": {"id": "stored"}}});
+    for update in [
+        fleet
+            .update_fleet_server_host(&edge)
+            .field("ssl", json!({"key": "new key"})),
+        fleet
+            .update_fleet_server_host(&plain)
+            .field("secrets", json!({"ssl": {"key": "new key"}})),
+    ] {
+        let error = update.send().await.unwrap_err();
+        assert!(matches!(error, Error::InvalidRequest(_)), "{error:?}");
+    }
     assert_eq!(mock.request_count(), 0);
 
     mock.json(json!({"id": "edge"}));
@@ -321,6 +348,7 @@ async fn output_updates_keep_what_kibana_would_reset_or_delete() {
     // Kibana compares a preconfigured output's secrets, including their hash, with
     // the stored ones.
     let mut proxied = output();
+    proxied["type"] = json!("kafka");
     proxied["proxy_id"] = json!("egress");
     proxied["secrets"] = json!({"password": {"id": "stored-password", "hash": "abc"}});
     let proxied: Output = serde_json::from_value(proxied).unwrap();
@@ -351,6 +379,7 @@ async fn output_updates_keep_what_kibana_would_reset_or_delete() {
 
     // Kibana would store a plain credential next to the secret, or fail.
     let mut kafka = output();
+    kafka["type"] = json!("kafka");
     kafka["secrets"] = json!({
         "password": {"id": "stored-password"}, "ssl": {"key": {"id": "stored-key"}}
     });
