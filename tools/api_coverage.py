@@ -36,6 +36,11 @@ HELPER_CALLS = {
     "fleet.wait_for_success": {"fleet.agent_action_status"},
     "fleet.wait_for_upload": {"fleet.list_agent_uploads"},
 }
+# Second builders for a route that already has one. The inventory counts the route
+# once, but each builder needs its own offline test.
+SECOND_BUILDERS = {
+    "security.set_alert_status_by_query": "security.set_alert_status",
+}
 # Modules without endpoints. A directory module such as `fleet/` is one namespace.
 NON_ENDPOINT_MODULES = {"error", "http", "lib", "pagination", "poll", "request"}
 # Live suites need a deployment; wire tests must run offline in every CI job.
@@ -97,6 +102,11 @@ def wrappers(root):
             )
             require(name not in result, f"Duplicate wrapper: {name}")
             result[name] = (method, path, scope)
+    for name, first in SECOND_BUILDERS.items():
+        # The unit tests run on source trees that have neither.
+        if first in result or name in result:
+            require(name in result, f"Missing second builder: {name}")
+            require(result.pop(name) == result.get(first), f"{name} must share the route of {first}")
     return result
 
 
@@ -144,7 +154,9 @@ def validate(root, operations, rows, check_ids=True):
     require(len(rows) == len({r["wrapper"] for r in rows}), "Duplicate wrapper entries")
     names = {r["wrapper"] for r in rows}
     require(names == set(actual), f"Wrapper inventory differs: {sorted(names ^ set(actual))}")
-    missing_tests = sorted(names - called(root, names, live=False))
+    # Only second builders whose first one is in this source tree.
+    tested = names | {name for name, first in SECOND_BUILDERS.items() if first in names}
+    missing_tests = sorted(tested - called(root, tested, live=False))
     require(not missing_tests, f"Wrappers without an offline wire test: {missing_tests}")
     seen = set()
     for row in rows:

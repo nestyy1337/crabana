@@ -3,6 +3,7 @@ import copy
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from api_coverage import called, canonical, inventory, report, validate, wrappers
 
@@ -71,6 +72,29 @@ impl GetAgent<'_> {
             source.write("pub fn new_method<I: IntoIterator<Item = S>>(&self, x: I) -> X<'a> { indirect() }")
         with self.assertRaisesRegex(ValueError, "Review route extraction for fleet.new_method"):
             wrappers(self.root)
+
+    def test_second_builders_share_a_route_but_need_their_own_test(self):
+        with (self.root / "src/fleet.rs").open("a") as source:
+            source.write('''
+impl<'a> Fleet<'a> {
+    pub fn agent_metrics(&self, id: &str) -> GetAgentMetrics<'a> {
+        GetAgentMetrics(self.0.request(Method::GET, Scope::Space, &["api", "fleet", "agents", id]))
+    }
+}
+''')
+        with patch.dict("api_coverage.SECOND_BUILDERS", {"fleet.agent_metrics": "fleet.agent"}):
+            with self.assertRaisesRegex(ValueError, "without an offline wire test.*fleet.agent_metrics"):
+                validate(self.root, inventory(self.spec), self.rows)
+            with (self.root / "tests/fleet.rs").open("a") as tests:
+                tests.write("client\n    .fleet()\n    .agent_metrics(\"a\")\n")
+            validate(self.root, inventory(self.spec), self.rows)
+
+        with patch.dict("api_coverage.SECOND_BUILDERS", {"fleet.removed": "fleet.agent"}):
+            with self.assertRaisesRegex(ValueError, "Missing second builder: fleet.removed"):
+                wrappers(self.root)
+        with patch.dict("api_coverage.SECOND_BUILDERS", {"fleet.agent_metrics": "fleet.other"}):
+            with self.assertRaisesRegex(ValueError, "must share the route of fleet.other"):
+                wrappers(self.root)
 
     def test_directory_modules_form_one_namespace_and_http_is_ignored(self):
         (self.root / "src/fleet.rs").rename(self.root / "src/fleet_agents.rs")

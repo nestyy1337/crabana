@@ -1,6 +1,6 @@
 mod common;
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, time::Duration};
 
 use common::Mock;
 use crabana::{
@@ -8,7 +8,10 @@ use crabana::{
     exceptions::{ExceptionItem, NamespaceType},
     fleet::{ActionStatus, AgentPolicy, PackagePolicy},
     roles::{ElasticsearchPrivileges, KibanaPrivilege, RoleDefinition},
-    security::{QueryRule, RuleSelector, Threat},
+    security::{
+        AlertStatus, QueryRule, RuleEdit, RuleOperation, RuleSchedule, RuleSelection, RuleSelector,
+        Threat,
+    },
     spaces::Space,
 };
 use serde_json::{Value, json};
@@ -73,6 +76,40 @@ async fn retained_requests_match_typed_builders() {
                     .into_request(),
                 "PATCH",
                 "/s/soc/api/detection_engine/rules",
+            ),
+            "security.bulk_rule_action" => (
+                client
+                    .security()
+                    .bulk_rule_action(
+                        RuleSelection::Ids(vec!["11111111-1111-4111-8111-111111111111".into()]),
+                        RuleOperation::Edit(vec![
+                            RuleEdit::add_tags(["reviewed"]),
+                            RuleEdit::set_schedule(
+                                RuleSchedule::every(Duration::from_secs(600)).unwrap(),
+                            ),
+                        ]),
+                    )
+                    .into_request(),
+                "POST",
+                "/s/soc/api/detection_engine/rules/_bulk_action",
+            ),
+            "security.update_alert_tags" => (
+                client
+                    .security()
+                    .update_alert_tags(["fixture-alert"])
+                    .add_tags(["phishing"])
+                    .into_request(),
+                "POST",
+                "/s/soc/api/detection_engine/signals/tags",
+            ),
+            "security.set_alert_status" => (
+                client
+                    .security()
+                    .set_alert_status_by_query(AlertStatus::Closed, json!({"match_all": {}}))
+                    .proceed_on_conflict(true)
+                    .into_request(),
+                "POST",
+                "/s/soc/api/detection_engine/signals/status",
             ),
             "cases.update" => {
                 let patch = CasePatch::new("fixture-case", "WzAsMV0=");

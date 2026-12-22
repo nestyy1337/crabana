@@ -21,6 +21,9 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 - `poll::wait` is public, and `pagination` re-exports `StreamExt` and `TryStreamExt`.
 - `QueryRule` builds threshold, EQL and new terms rules, supports threat mappings, references, notes and signal limits, and exposes configured fields. `Security::update_rule` replaces a complete definition by ID.
 - `ExportRules::send_export` keeps the NDJSON file and decodes its summary, including missing rule IDs. Alert searches can decode caller-defined hits and aggregations.
+- `Security::bulk_rule_action` enables, disables, deletes, duplicates, edits, runs or fills gaps of many rules, with a dry run. `RuleSelection` refuses a blank query, which Kibana reads as every rule.
+- `Security::set_alert_status_by_query`, `update_alert_tags` and `update_alert_assignees`, and `CloseReason` for closed alerts.
+- `Security::preview_rule`, `rule_tags`, `install_prebuilt_rules` and `prebuilt_rules_status`.
 - `Fleet::reassign_agent_action` returns a trackable submission for one agent. `Fleet::wait_for_success` rejects dry runs, incomplete actions and partial failures.
 - `NewAgentPolicy::id` and `NewPackagePolicy::id` set stable IDs on creation.
 - `ResultExt::optional` maps only HTTP 404 to `None`. Exception entries and list references now support equality.
@@ -42,7 +45,7 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 ### Fixed
 
 - Bulk agent actions refuse a blank `AgentSelection::Query` before HTTP, because Kibana reads it as every agent. `AgentSelection::all` selects every agent deliberately.
-- `Error::message` and `display_error_messages` include the detection engine's validation errors, which arrive as a list.
+- `Error::message` and `display_error_messages` include the Security solution's errors, which arrive as a list or an object.
 - `FindAgents::pages` and `items` read more than 10,000 agents on Kibana 9.1 and later, from a point-in-time snapshot.
 - Docs for `UnenrollAgent` and `BulkUnenrollAgents` had `force` and `revoke` confused: only `revoke` removes an agent immediately. `AgentActionStatuses::date` covers 24 hours, not everything since.
 - `Fleet::wait_for_agent_policy` rejects a stale revision higher than the target policy has reached. Equal revisions across policies remain indistinguishable in Kibana.

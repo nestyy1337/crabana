@@ -245,6 +245,23 @@ impl<'a> Request<'a> {
         self
     }
 
+    /// Sets one list inside the body's object `parent`, keeping its other fields.
+    pub(crate) fn nested_list<I, S>(self, parent: &str, key: &str, values: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let mut object = self
+            .json_body()
+            .map(|body| body[parent].clone())
+            .unwrap_or_default();
+        object[key] = values
+            .into_iter()
+            .map(|value| Value::String(value.into()))
+            .collect();
+        self.field(parent, object)
+    }
+
     /// Sends `bytes` as the `file` part of a multipart upload.
     pub(crate) fn file(mut self, file_name: &str, content_type: &str, bytes: Vec<u8>) -> Self {
         match Body::file("file", file_name, content_type, bytes) {

@@ -634,5 +634,80 @@
         "source": "https://github.com/elastic/kibana/blob/v9.5.5/oas_docs/output/kibana.yaml"
       }
     ]
+  },
+  "rule-bulk-edit": {
+    "wrapper": "security.bulk_rule_action",
+    "versions": [
+      "8.19.23",
+      "9.0.8",
+      "9.1.10",
+      "9.2.8",
+      "9.3.8",
+      "9.4.8",
+      "9.5.5"
+    ],
+    "request": {
+      "action": "edit",
+      "ids": [
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      "edit": [
+        {
+          "type": "add_tags",
+          "value": [
+            "reviewed"
+          ]
+        },
+        {
+          "type": "set_schedule",
+          "value": {
+            "interval": "10m",
+            "lookback": "1m"
+          }
+        }
+      ]
+    }
+  },
+  "alert-tags": {
+    "wrapper": "security.update_alert_tags",
+    "versions": [
+      "8.19.23",
+      "9.0.8",
+      "9.1.10",
+      "9.2.8",
+      "9.3.8",
+      "9.4.8",
+      "9.5.5"
+    ],
+    "request": {
+      "ids": [
+        "fixture-alert"
+      ],
+      "tags": {
+        "tags_to_add": [
+          "phishing"
+        ],
+        "tags_to_remove": []
+      }
+    }
+  },
+  "alert-close-query": {
+    "wrapper": "security.set_alert_status",
+    "versions": [
+      "8.19.23",
+      "9.0.8",
+      "9.1.10",
+      "9.2.8",
+      "9.3.8",
+      "9.4.8",
+      "9.5.5"
+    ],
+    "request": {
+      "query": {
+        "match_all": {}
+      },
+      "status": "closed",
+      "conflicts": "proceed"
+    }
   }
 }
