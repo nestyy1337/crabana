@@ -317,8 +317,11 @@ impl UpdateOutput<'_> {
     /// ones after this call. A password in `secrets` stays until you remove it
     /// there.
     pub fn auth_type(self, auth_type: &str) -> Self {
-        let request = self.0.without_field("username").without_field("password");
-        // Kibana clears a stored login only if it receives the type.
+        let mut request = self.0;
+        for name in ["username", "password", "sasl"] {
+            request = request.without_field(name);
+        }
+        // Kibana clears what is left out only if it receives the type.
         Self(request.field("auth_type", auth_type).field("type", "kafka"))
     }
 
@@ -335,8 +338,9 @@ impl UpdateOutput<'_> {
     /// A credential such as `password`, `service_token` or the key in `ssl` is
     /// stored either in that plain field or in `secrets`. A call that would put
     /// it in both fails before HTTP. To move it, first remove it from its old
-    /// place. Kibana 8.19 cannot move a `password` into `secrets`. On 9.5, the
-    /// builder does not notice a plain password next to a client certificate.
+    /// place. Kibana 8.19 cannot move a `password` into `secrets`. On 9.5 an output
+    /// can have a login without `user_pass`, and the builder does not notice its
+    /// plain password.
     ///
     /// `secrets` are added to the stored ones. An empty object removes them all;
     /// to remove one of several, do that and set the others again in a second

@@ -215,8 +215,8 @@ impl<'a> Fleet<'a> {
     /// Changes a retrieved host. Only the fields set on the returned builder
     /// change. Kibana clears a proxy that is left out of the request, and before
     /// 9.5 also deletes stored secrets such as a TLS key. The builder therefore
-    /// sends both along as they were retrieved, with the TLS settings. Retrieve the
-    /// host just before changing it, so that they are current.
+    /// sends both along as they were retrieved. Retrieve the host just before
+    /// changing it, so that they are current.
     ///
     /// Agents of every policy that uses the host receive the new addresses. A
     /// wrong address disconnects them from Fleet.
@@ -225,7 +225,7 @@ impl<'a> Fleet<'a> {
     /// `kibana.yml` with HTTP 400. From 9.5 on, remove `secrets` from the
     /// retrieved host's `extra` first; Kibana then keeps the stored ones.
     pub fn update_fleet_server_host(&self, host: &FleetServerHost) -> UpdateFleetServerHost<'a> {
-        let mut request = self
+        let request = self
             .0
             .request(
                 Method::PUT,
@@ -233,10 +233,6 @@ impl<'a> Fleet<'a> {
                 &["api", "fleet", "fleet_server_hosts", &host.id],
             )
             .field("proxy_id", &host.proxy_id);
-        // Sent so that `field` notices when a key is also set in `secrets`.
-        if let Some(ssl) = host.extra.get("ssl").filter(|ssl| !ssl.is_null()) {
-            request = request.field("ssl", ssl);
-        }
         UpdateFleetServerHost(keep_secrets(request, &host.extra))
     }
 
@@ -375,8 +371,10 @@ impl UpdateFleetServerHost<'_> {
 
     /// Sets any other field, such as `ssl`, which Kibana 9.1 and later support.
     ///
-    /// A key is stored either in `ssl` or in `secrets`, and a call that would put
-    /// it in both fails before HTTP. `secrets` are added to the stored ones, as for
+    /// A key is stored either in `ssl` or in `secrets`. To move a plain key into
+    /// `secrets`, also set `ssl` without it, because Kibana otherwise keeps both.
+    /// Setting a plain key that is stored in `secrets` fails before HTTP. New
+    /// `secrets` are added to the stored ones, as for
     /// [`UpdateOutput::field`](super::UpdateOutput::field).
     pub fn field(self, name: &str, value: impl Serialize) -> Self {
         Self(set_field(self.0, name, value))
