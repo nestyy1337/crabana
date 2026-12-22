@@ -108,7 +108,9 @@ impl<'a> Security<'a> {
     }
 
     /// Installs Elastic's prebuilt rules and Timelines that are missing and
-    /// updates outdated ones. New rules start disabled.
+    /// updates outdated ones. New rules start disabled. If a rule cannot be
+    /// installed, the call fails, but the others stay installed. It is safe to
+    /// repeat.
     ///
     /// Updating a rule discards changes made to it, such as an edited query. It
     /// keeps the enabled state, actions and exception lists.

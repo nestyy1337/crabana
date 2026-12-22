@@ -161,11 +161,18 @@ async fn agents_beyond_the_offset_limit_are_read_from_a_snapshot() {
 
 #[tokio::test]
 async fn a_bounded_snapshot_read_that_ends_at_its_limit_checks_for_more_agents() {
-    for (rest, complete) in [(json!([]), true), (json!([{"id": "late"}]), false)] {
+    // Agents that start or stop matching behind the cursor change the total, so
+    // it may be above or below the number of agents read.
+    for (total, rest, complete) in [
+        (10_002, json!([]), true),
+        (10_003, json!([]), true),
+        (10_002, json!([{"id": "late"}]), false),
+        (10_001, json!([{"id": "late"}]), false),
+    ] {
         let mock = Mock::start().await;
         let page = |number: u32| {
             json!({"items": vec![json!({"id": "a"}); 5_001], "page": number, "perPage": 5_001,
-                   "total": 10_002, "nextSearchAfter": "[9]", "pit": "pit-1"})
+                   "total": total, "nextSearchAfter": "[9]", "pit": "pit-1"})
         };
         for number in [1, 1, 0] {
             mock.json(page(number));
@@ -194,27 +201,6 @@ async fn a_bounded_snapshot_read_that_ends_at_its_limit_checks_for_more_agents()
         }
         assert_eq!(mock.request_count(), 4);
     }
-
-    // Below the total, more agents remain and no extra request is needed.
-    let mock = Mock::start().await;
-    let page = json!({"items": vec![json!({"id": "a"}); 5_001], "page": 1, "perPage": 5_001,
-                      "total": 10_003, "nextSearchAfter": "[9]", "pit": "pit-1"});
-    mock.json(page.clone());
-    mock.json(page);
-    let client = mock.client();
-    let error = client
-        .fleet()
-        .find_agents()
-        .per_page(5_001)
-        .bounded_pages(1)
-        .try_collect::<Vec<_>>()
-        .await
-        .unwrap_err();
-    assert!(
-        matches!(error, Error::PageLimit { max_pages: 1 }),
-        "{error:?}"
-    );
-    assert_eq!(mock.request_count(), 2);
 }
 
 #[tokio::test]

@@ -186,6 +186,33 @@ async fn bulk_rule_actions_send_kibanas_shape_for_every_action() {
 }
 
 #[tokio::test]
+async fn a_bulk_edit_sets_one_schedule_and_keeps_values_out_of_debug_output() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    let schedule = |interval: &str| {
+        let value = json!({"interval": interval, "lookback": "1m"});
+        RuleEdit::new("set_schedule", value)
+    };
+    let request = client.security().bulk_rule_action(
+        RuleSelection::All,
+        RuleOperation::Edit(vec![schedule("1h"), schedule("5m")]),
+    );
+    let error = request.send().await.unwrap_err();
+    assert!(matches!(error, Error::InvalidRequest(_)), "{error:?}");
+    assert_eq!(mock.request_count(), 0);
+
+    let actions = json!({"actions": [{"params": {"body": "do-not-log-this-key"}}]});
+    let edit = RuleEdit::new("set_rule_actions", actions);
+    for output in [
+        format!("{edit:?}"),
+        format!("{:?}", RuleOperation::Edit(vec![edit.clone()])),
+    ] {
+        assert!(output.contains("set_rule_actions"), "{output}");
+        assert!(!output.contains("do-not-log-this-key"), "{output}");
+    }
+}
+
+#[tokio::test]
 async fn bulk_rule_actions_select_every_rule_only_on_request() {
     let mock = Mock::start().await;
     let client = mock.soc();
