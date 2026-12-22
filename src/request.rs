@@ -302,6 +302,14 @@ impl fmt::Debug for Request<'_> {
     }
 }
 
+/// Whether Kibana ignores `query`, which then selects everything. JavaScript's
+/// `trim` also removes a byte order mark, which a query read from a file can have.
+pub(crate) fn is_blank_query(query: &str) -> bool {
+    query
+        .trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+        .is_empty()
+}
+
 fn path(space: Option<&str>, segments: &[&str]) -> Result<String> {
     if segments.is_empty()
         || segments

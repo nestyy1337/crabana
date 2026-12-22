@@ -433,6 +433,15 @@ async fn fleet_agent_bulk_actions_and_diagnostics() {
             .await
             .unwrap();
         assert!(matches!(preview, BulkActionResult::DryRun { count: 1 }));
+
+        let everyone = fleet
+            .bulk_unenroll_agents(AgentSelection::all())
+            .dry_run(true)
+            .send_json()
+            .await
+            .unwrap();
+        // The runner enrolls a Fleet Server and two agents.
+        assert!(matches!(everyone, BulkActionResult::DryRun { count: 3 }));
     }
     assert_eq!(
         fleet

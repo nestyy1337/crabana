@@ -40,6 +40,7 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 
 ### Fixed
 
+- Bulk agent actions refuse a blank `AgentSelection::Query` before HTTP, because Kibana reads it as every agent. `AgentSelection::all` selects every agent deliberately.
 - `Error::message` and `display_error_messages` include the detection engine's validation errors, which arrive as a list.
 - `FindAgents::pages` and `items` read more than 10,000 agents on Kibana 9.1 and later, from a point-in-time snapshot.
 - `Fleet::wait_for_agent_policy` rejects a stale revision higher than the target policy has reached. Equal revisions across policies remain indistinguishable in Kibana.

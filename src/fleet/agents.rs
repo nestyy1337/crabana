@@ -8,7 +8,7 @@ use crate::{
     Request, Result, Scope,
     http::Method,
     pagination::{Paged, paginated},
-    request::endpoint,
+    request::{endpoint, is_blank_query},
 };
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -102,11 +102,36 @@ impl From<StatusBody> for AgentStatusSummary {
 }
 
 /// An explicit ID set or a Fleet KQL query. A query can select many agents.
+///
+/// Kibana reads a blank query as every agent, so an unset variable could
+/// unenroll a whole fleet. Bulk actions therefore refuse one with
+/// [`Error::InvalidRequest`](crate::Error::InvalidRequest) before HTTP; use
+/// [`all`](Self::all) to select every agent deliberately.
 #[derive(Clone, Debug, Serialize)]
 #[serde(untagged)]
 pub enum AgentSelection {
     Ids(Vec<String>),
     Query(String),
+}
+
+impl AgentSelection {
+    /// Every active agent visible in the client's space. Builders with
+    /// `include_inactive` can add the inactive ones.
+    pub fn all() -> Self {
+        Self::Query("*:*".into())
+    }
+
+    fn apply(self, request: Request<'_>) -> Request<'_> {
+        let blank = matches!(&self, Self::Query(query) if is_blank_query(query));
+        let request = request.field("agents", self);
+        if blank {
+            return request.invalid(
+                "a blank agent query selects every agent; use AgentSelection::all() for that"
+                    .into(),
+            );
+        }
+        request
+    }
 }
 
 /// Submission does not prove completion. Follow an action ID through
@@ -257,40 +282,31 @@ impl<'a> Fleet<'a> {
         policy_id: &str,
     ) -> BulkReassignAgents<'a> {
         BulkReassignAgents(
-            self.0
-                .request(
+            agents
+                .apply(self.0.request(
                     Method::POST,
                     Scope::Space,
                     &["api", "fleet", "agents", "bulk_reassign"],
-                )
-                .field("agents", agents)
+                ))
                 .nonempty("policy_id", policy_id)
                 .field("policy_id", policy_id),
         )
     }
 
     pub fn bulk_unenroll_agents(&self, agents: AgentSelection) -> BulkUnenrollAgents<'a> {
-        BulkUnenrollAgents(
-            self.0
-                .request(
-                    Method::POST,
-                    Scope::Space,
-                    &["api", "fleet", "agents", "bulk_unenroll"],
-                )
-                .field("agents", agents),
-        )
+        BulkUnenrollAgents(agents.apply(self.0.request(
+            Method::POST,
+            Scope::Space,
+            &["api", "fleet", "agents", "bulk_unenroll"],
+        )))
     }
 
     pub fn bulk_update_agent_tags(&self, agents: AgentSelection) -> BulkUpdateAgentTags<'a> {
-        BulkUpdateAgentTags(
-            self.0
-                .request(
-                    Method::POST,
-                    Scope::Space,
-                    &["api", "fleet", "agents", "bulk_update_agent_tags"],
-                )
-                .field("agents", agents),
-        )
+        BulkUpdateAgentTags(agents.apply(self.0.request(
+            Method::POST,
+            Scope::Space,
+            &["api", "fleet", "agents", "bulk_update_agent_tags"],
+        )))
     }
 
     pub fn bulk_upgrade_agents(
@@ -299,13 +315,12 @@ impl<'a> Fleet<'a> {
         version: &str,
     ) -> BulkUpgradeAgents<'a> {
         BulkUpgradeAgents(
-            self.0
-                .request(
+            agents
+                .apply(self.0.request(
                     Method::POST,
                     Scope::Space,
                     &["api", "fleet", "agents", "bulk_upgrade"],
-                )
-                .field("agents", agents)
+                ))
                 .nonempty("version", version)
                 .field("version", version),
         )
@@ -315,15 +330,11 @@ impl<'a> Fleet<'a> {
         &self,
         agents: AgentSelection,
     ) -> BulkRequestAgentDiagnostics<'a> {
-        BulkRequestAgentDiagnostics(
-            self.0
-                .request(
-                    Method::POST,
-                    Scope::Space,
-                    &["api", "fleet", "agents", "bulk_request_diagnostics"],
-                )
-                .field("agents", agents),
-        )
+        BulkRequestAgentDiagnostics(agents.apply(self.0.request(
+            Method::POST,
+            Scope::Space,
+            &["api", "fleet", "agents", "bulk_request_diagnostics"],
+        )))
     }
 }
 

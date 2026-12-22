@@ -365,6 +365,41 @@ async fn bulk_actions_send_selection_options_and_decode_dry_runs() {
 }
 
 #[tokio::test]
+async fn bulk_actions_refuse_a_blank_query_and_select_every_agent_only_on_request() {
+    let mock = Mock::start().await;
+    let client = mock.soc();
+    let fleet = client.fleet();
+
+    // JavaScript trims a byte order mark, unlike Rust.
+    for blank in ["", " \n", "\u{feff}\n"] {
+        let blank = || AgentSelection::Query(blank.into());
+        for request in [
+            fleet.bulk_reassign_agents(blank(), "p2").into_request(),
+            fleet.bulk_unenroll_agents(blank()).into_request(),
+            fleet.bulk_update_agent_tags(blank()).into_request(),
+            fleet.bulk_upgrade_agents(blank(), "9.5.5").into_request(),
+            fleet.bulk_request_agent_diagnostics(blank()).into_request(),
+        ] {
+            let error = request.send().await.unwrap_err();
+            assert!(
+                matches!(&error, Error::InvalidRequest(message) if message.contains("every agent")),
+                "{error:?}"
+            );
+        }
+    }
+    assert_eq!(mock.request_count(), 0);
+
+    mock.json(json!({"count": 3}));
+    fleet
+        .bulk_unenroll_agents(AgentSelection::all())
+        .dry_run(true)
+        .send()
+        .await
+        .unwrap();
+    mock.take().body(json!({"agents": "*:*", "dryRun": true}));
+}
+
+#[tokio::test]
 async fn action_history_cancellation_uploads_and_binary_downloads() {
     let mock = Mock::start().await;
     let client = mock.client();
