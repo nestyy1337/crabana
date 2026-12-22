@@ -160,6 +160,64 @@ async fn agents_beyond_the_offset_limit_are_read_from_a_snapshot() {
 }
 
 #[tokio::test]
+async fn a_bounded_snapshot_read_that_ends_at_its_limit_checks_for_more_agents() {
+    for (rest, complete) in [(json!([]), true), (json!([{"id": "late"}]), false)] {
+        let mock = Mock::start().await;
+        let page = |number: u32| {
+            json!({"items": vec![json!({"id": "a"}); 5_001], "page": number, "perPage": 5_001,
+                   "total": 10_002, "nextSearchAfter": "[9]", "pit": "pit-1"})
+        };
+        for number in [1, 1, 0] {
+            mock.json(page(number));
+        }
+        mock.json(
+            json!({"items": rest, "page": 0, "perPage": 5_001, "total": 10_002,
+                         "pit": "pit-1"}),
+        );
+
+        let client = mock.client();
+        let read: Result<Vec<_>, _> = client
+            .fleet()
+            .find_agents()
+            .per_page(5_001)
+            .bounded_items(2)
+            .try_collect()
+            .await;
+        if complete {
+            assert_eq!(read.unwrap().len(), 10_002);
+        } else {
+            let error = read.unwrap_err();
+            assert!(
+                matches!(error, Error::PageLimit { max_pages: 2 }),
+                "{error:?}"
+            );
+        }
+        assert_eq!(mock.request_count(), 4);
+    }
+
+    // Below the total, more agents remain and no extra request is needed.
+    let mock = Mock::start().await;
+    let page = json!({"items": vec![json!({"id": "a"}); 5_001], "page": 1, "perPage": 5_001,
+                      "total": 10_003, "nextSearchAfter": "[9]", "pit": "pit-1"});
+    mock.json(page.clone());
+    mock.json(page);
+    let client = mock.client();
+    let error = client
+        .fleet()
+        .find_agents()
+        .per_page(5_001)
+        .bounded_pages(1)
+        .try_collect::<Vec<_>>()
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, Error::PageLimit { max_pages: 1 }),
+        "{error:?}"
+    );
+    assert_eq!(mock.request_count(), 2);
+}
+
+#[tokio::test]
 async fn agents_are_read_by_offset_when_the_last_page_is_allowed_or_there_is_no_cursor() {
     let mock = Mock::start().await;
     let client = mock.client();
