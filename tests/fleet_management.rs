@@ -158,6 +158,8 @@ async fn download_sources_are_replaced_as_a_whole() {
     expected["name"] = json!("Renamed");
     // Kibana would keep the proxy if the field were left out.
     expected["proxy_id"] = json!(null);
+    // Kibana 9.0 rejects an ID in the body.
+    expected.as_object_mut().unwrap().remove("id");
     mock.take().route("PUT", &route, &[]).body(expected);
 
     mock.json(json!({"id": "mirror"}));

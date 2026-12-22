@@ -245,6 +245,16 @@ impl<'a> Request<'a> {
         self
     }
 
+    /// Removes one field of a JSON object body.
+    pub(crate) fn without_field(mut self, key: &str) -> Self {
+        if let Some(Payload::Json(json)) = &mut self.body
+            && let Value::Object(object) = Arc::make_mut(json)
+        {
+            object.remove(key);
+        }
+        self
+    }
+
     /// Sets one list inside the body's object `parent`, keeping its other fields.
     pub(crate) fn nested_list<I, S>(self, parent: &str, key: &str, values: I) -> Self
     where

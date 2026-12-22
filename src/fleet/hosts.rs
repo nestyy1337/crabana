@@ -297,7 +297,10 @@ impl<'a> Fleet<'a> {
                     Scope::Space,
                     &["api", "fleet", "agent_download_sources", &source.id],
                 )
-                .json(source),
+                .json(source)
+                // Kibana 9.0 tries to store an ID from the body and fails with
+                // HTTP 400. Every version takes it from the path.
+                .without_field("id"),
         )
     }
 
