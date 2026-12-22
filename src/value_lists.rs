@@ -630,7 +630,8 @@ endpoint! {
 macro_rules! refresh_param {
     ($($name:ident),*) => {$(
         impl $name<'_> {
-            /// Makes searches see the change at once.
+            /// Makes searches see the change at once. When an item is deleted by
+            /// ID, Kibana waits at least a second before it answers either way.
             pub fn refresh(self, refresh: bool) -> Self {
                 Self(self.0.param("refresh", refresh))
             }
