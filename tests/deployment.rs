@@ -503,7 +503,7 @@ async fn fleet_agent_bulk_actions_and_diagnostics() {
         .await
         .unwrap()
         .item;
-    assert!(cleared.tag_list().is_empty());
+    assert_eq!(cleared.tag_list(), [""; 0]);
 
     let unknown = fleet
         .delete_agent("krs-no-such-agent")

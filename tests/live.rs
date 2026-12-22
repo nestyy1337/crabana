@@ -1463,7 +1463,7 @@ async fn fleet_outputs_hosts_download_sources_and_uninstall_tokens() {
             .send_json()
             .await?
             .item;
-        assert!(!token.token.is_empty());
+        assert!(!token.token.is_empty(), "uninstall token is empty");
         Ok(())
     }
     .await;
