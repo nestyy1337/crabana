@@ -440,12 +440,17 @@ endpoint! {
 }
 
 impl UnenrollAgent<'_> {
-    /// Removes the agent immediately instead of waiting for it to acknowledge.
+    /// Skips Kibana's checks, such as the one that refuses to unenroll an agent
+    /// from a managed policy. The agent is still told to unenroll and stays
+    /// active until it acknowledges; use [`revoke`](Self::revoke) to remove it
+    /// immediately.
     pub fn force(self, force: bool) -> Self {
         Self(self.0.field("force", force))
     }
 
-    /// Revokes the agent's API keys.
+    /// Marks the agent unenrolled immediately, without waiting for it to
+    /// acknowledge, and revokes its API keys. Kibana leaves keys for remote
+    /// Elasticsearch outputs to Fleet Server.
     pub fn revoke(self, revoke: bool) -> Self {
         Self(self.0.field("revoke", revoke))
     }
@@ -472,12 +477,17 @@ endpoint! {
 }
 
 impl BulkUnenrollAgents<'_> {
-    /// Removes agents immediately instead of waiting for them to acknowledge.
+    /// Skips Kibana's checks, such as the one that refuses to unenroll agents
+    /// from a managed policy. Agents are still told to unenroll and stay active
+    /// until they acknowledge; use [`revoke`](Self::revoke) to remove them
+    /// immediately.
     pub fn force(self, force: bool) -> Self {
         Self(self.0.field("force", force))
     }
 
-    /// Revokes the agents' API keys.
+    /// Marks the agents unenrolled immediately, without waiting for them to
+    /// acknowledge, and revokes their API keys. Kibana leaves keys for remote
+    /// Elasticsearch outputs to Fleet Server.
     pub fn revoke(self, revoke: bool) -> Self {
         Self(self.0.field("revoke", revoke))
     }

@@ -301,7 +301,7 @@
     "operation_id": "get-fleet-agents-action-status",
     "scope": "Space",
     "contract": "partial",
-    "notes": "Zero-based page, page size, date/latest window and error size. Typed status, counters and extensible fields. Wait helper expands page zero through 10,000 action documents within its deadline.",
+    "notes": "Zero-based page, page size, 24-hour date window or latest seconds and error size. Typed status, counters and extensible fields. Wait helper expands page zero through 10,000 action documents within its deadline.",
     "live_evidence": {
       "outcome": "success",
       "test": "deployment.rs:fleet_agent_bulk_actions_and_diagnostics"

@@ -37,12 +37,14 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 - `RoleDefinition::new` takes `ElasticsearchPrivileges` instead of JSON. Space color and initials are fields rather than entries in `extra`. `Feature::privilege_names` includes minimal and sub-feature privileges.
 - Agent counts and embedded package policies are typed. Package policy inputs are a full array by default, including after creation and replacement. Request keyed, read-only inputs with `get_package_policy(id).simplified()`.
 - An explicit `QueryRule::exceptions_list(vec![])` sends an empty array instead of omitting the field.
+- `AgentActionStatuses::latest` converts its seconds to the milliseconds Kibana expects. Code that passed milliseconds to work around this must pass seconds.
 
 ### Fixed
 
 - Bulk agent actions refuse a blank `AgentSelection::Query` before HTTP, because Kibana reads it as every agent. `AgentSelection::all` selects every agent deliberately.
 - `Error::message` and `display_error_messages` include the detection engine's validation errors, which arrive as a list.
 - `FindAgents::pages` and `items` read more than 10,000 agents on Kibana 9.1 and later, from a point-in-time snapshot.
+- Docs for `UnenrollAgent` and `BulkUnenrollAgents` had `force` and `revoke` confused: only `revoke` removes an agent immediately. `AgentActionStatuses::date` covers 24 hours, not everything since.
 - `Fleet::wait_for_agent_policy` rejects a stale revision higher than the target policy has reached. Equal revisions across policies remain indistinguishable in Kibana.
 
 ## 0.1.0 - 2026-10-01

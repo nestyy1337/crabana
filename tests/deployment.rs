@@ -467,7 +467,18 @@ async fn fleet_agent_bulk_actions_and_diagnostics() {
         .json()
         .await
         .unwrap();
-    successful_action(&wait_for_action(&client, task).await);
+    let tagged = wait_for_action(&client, task).await;
+    successful_action(&tagged);
+    let recent = fleet
+        .agent_action_status()
+        .latest(3600)
+        .send_json()
+        .await
+        .unwrap();
+    assert!(
+        recent.items.iter().any(|a| a.action_id == tagged.action_id),
+        "an action from the last hour"
+    );
     assert!(
         agent_tags(&client, &agent_id)
             .await

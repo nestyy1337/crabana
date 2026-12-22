@@ -430,7 +430,7 @@ async fn action_history_cancellation_uploads_and_binary_downloads() {
             ("page", "0"),
             ("perPage", "20"),
             ("date", "2026-09-01T00:00:00Z"),
-            ("latest", "3600"),
+            ("latest", "3600000"),
             ("errorSize", "5"),
         ],
     );
