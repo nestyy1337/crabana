@@ -1292,10 +1292,9 @@ async fn value_lists_items_imports_and_exception_references() {
             .refresh(true)
             .send()
             .await?;
-        assert_eq!(
-            value_lists.get_item(&item.id).send_json().await?.value,
-            "web-2"
-        );
+        let read = value_lists.get_item(&item.id).send_json().await?;
+        assert_eq!(read.value, "web-2");
+        assert_eq!(read.extra["meta"]["ticket"], "SEC-1");
         value_lists
             .delete_item(&item.id)
             .refresh(true)

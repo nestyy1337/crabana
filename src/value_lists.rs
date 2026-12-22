@@ -22,6 +22,16 @@
 //! not limited to 10,000 results, or [`ValueLists::export_items`] for only the
 //! values.
 //!
+//! Some Kibana versions, such as 9.0 and 9.1, let a list carry a `serializer`
+//! and a `deserializer`, which change values when they are stored and read. They
+//! show up in [`ValueList::extra`]. On such a list an item's value is not what is
+//! stored, so two calls can go wrong:
+//!
+//! - [`ValueLists::patch_item`] converts the value once more even if only the
+//!   metadata changes. `eu.example.com` can become `example.com`.
+//! - [`ValueLists::delete_value`] can delete another item than the one it
+//!   returns. Use [`ValueLists::delete_item`].
+//!
 //! ```no_run
 //! use crabana::{
 //!     exceptions::{Entry, NewItem, NewList, Operator},
@@ -324,7 +334,8 @@ impl<'a> ValueLists<'a> {
         )
     }
 
-    /// Changes only the fields set on the returned builder.
+    /// Changes only the fields set on the returned builder, except on a list with
+    /// a custom format; see the [module documentation](self).
     pub fn patch_item(&self, id: &str) -> PatchValueListItem<'a> {
         PatchValueListItem(
             self.0
@@ -350,7 +361,8 @@ impl<'a> ValueLists<'a> {
     /// value: `web` also deletes `web server` from a `text` list, and
     /// `10.0.0.0/24` every address of that network from an `ip` list. On an
     /// `ip_range` list Kibana fails with HTTP 400. To delete exactly one item,
-    /// find it first and use [`Self::delete_item`].
+    /// find it first and use [`Self::delete_item`]. Do so as well on a list with a
+    /// custom format; see the [module documentation](self).
     pub fn delete_value(&self, list_id: &str, value: &str) -> DeleteListValue<'a> {
         DeleteListValue(
             self.0
