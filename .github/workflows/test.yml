@@ -2,7 +2,8 @@
 # https://github.com/jonhoo/rust-ci-conf:
 # - required: ubuntu on stable and beta
 # - minimal: the lower bounds in Cargo.toml are honest
-# - os-check: macOS and Windows
+# - os-check: Windows. macOS is left out because GitHub's hosted runners often never
+#   pick the job up, and that fails the whole run.
 # - coverage: line coverage, reported in the job summary
 # Tests against a live Kibana are ignored here; deployments.yml runs them.
 permissions:
@@ -58,12 +59,8 @@ jobs:
       - name: cargo test
         run: cargo test --locked --all-features --all-targets
   os-check:
-    runs-on: ${{ matrix.os }}
-    name: ${{ matrix.os }} / stable
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
+    runs-on: windows-latest
+    name: windows-latest / stable
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # tag=v7.0.1
       - name: Install stable
