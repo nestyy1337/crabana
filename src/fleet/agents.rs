@@ -7,7 +7,7 @@ use super::{Fleet, FleetPage, Item};
 use crate::{
     Request, Result, Scope,
     http::Method,
-    pagination::{Paged, paginated},
+    pagination::{Paged, Remaining, paginated},
     request::{endpoint, is_blank_query},
 };
 
@@ -178,8 +178,8 @@ impl<'a> Fleet<'a> {
     /// - No more than five minutes may pass between two pages.
     /// - Kibana computes `status` anew for each page. An agent that stops
     ///   matching before its page is read is left out. This also happens without
-    ///   a `status` filter, because Kibana leaves out inactive and unenrolled
-    ///   agents unless [`FindAgents::show_inactive`] is set.
+    ///   a `status` filter, because Kibana leaves out inactive agents unless
+    ///   [`FindAgents::show_inactive`] is set.
     /// - Keep the default sort. Kibana fails with HTTP 400 at an agent without a
     ///   value for the sort field, such as `last_checkin` on one that never
     ///   checked in.
@@ -406,6 +406,16 @@ endpoint! {
 }
 
 impl FindAgents<'_> {
+    /// Includes inactive agents. Kibana still leaves out unenrolled ones unless
+    /// the query names them, as `status:*` does:
+    ///
+    /// ```no_run
+    /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
+    /// let every_agent = client.fleet().find_agents().show_inactive(true).kuery("status:*");
+    /// # every_agent.send().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn show_inactive(self, show: bool) -> Self {
         Self(self.0.param("showInactive", show))
     }
@@ -453,9 +463,10 @@ impl UnenrollAgent<'_> {
     /// Marks the agent unenrolled immediately, without waiting for it to
     /// acknowledge, and revokes its API keys.
     ///
-    /// A key for a remote Elasticsearch output stays valid until the agent next
-    /// contacts Fleet Server, which then revokes it. If the host is isolated or
-    /// compromised, revoke that key on the remote cluster yourself.
+    /// The agent's key for a remote Elasticsearch output usually stays valid.
+    /// Kibana does not revoke it, and Fleet Server does so only if the agent
+    /// checks in within about 15 minutes, while its revoked access key is still
+    /// cached. Revoke that key on the remote cluster yourself.
     pub fn revoke(self, revoke: bool) -> Self {
         Self(self.0.field("revoke", revoke))
     }
@@ -610,12 +621,16 @@ impl<'a> Paged<'a> for FindAgents<'a> {
         )
     }
 
-    fn has_more(&self, page: &Self::Page, seen: u64) -> bool {
-        if page.pit.is_some() {
-            // The total shrinks when agents stop matching a `status` filter, so
-            // only a short page shows the end.
-            return page.items.len() as u64 >= u64::from(page.per_page);
+    fn remaining(&self, page: &Self::Page, seen: u64) -> Remaining {
+        if page.pit.is_none() {
+            return Remaining::by_total(page, seen);
         }
-        seen < page.total
+        // Agents start and stop matching while the snapshot is read, before and
+        // after the cursor, so the total does not show the end.
+        if page.items.len() as u64 >= u64::from(page.per_page) {
+            Remaining::Unknown
+        } else {
+            Remaining::None
+        }
     }
 }

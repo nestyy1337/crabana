@@ -14,9 +14,9 @@
 //! give a consistent snapshot. Agents are the exception: on Kibana 9.1 and
 //! later, a fleet too large for offsets is read through a cursor, see
 //! [`Fleet::find_agents`](crate::fleet::Fleet::find_agents). Such a stream
-//! requests the first page twice and stops after a page that is not full. If a
-//! bounded one has read `total` agents when it reaches its limit, it sends one
-//! more request to find out whether any remain.
+//! requests the first page twice and stops after a page that is not full. If the
+//! last page a bounded one may read is full, it sends one more request to find
+//! out whether any agents remain.
 //!
 //! Streams fetch pages as they are polled. Dropping a stream stops further
 //! requests. Starting a stream overrides a builder's selected page, but keeps
@@ -163,9 +163,27 @@ pub(crate) trait Paged<'a>: Clone + Send + 'a {
         self
     }
 
-    /// Whether anything can follow `page`, given all the items `seen` so far.
-    fn has_more(&self, page: &Self::Page, seen: u64) -> bool {
-        seen < page.total()
+    /// Whether anything follows `page`, given all the items `seen` so far.
+    fn remaining(&self, page: &Self::Page, seen: u64) -> Remaining {
+        Remaining::by_total(page, seen)
+    }
+}
+
+/// What a page says about the ones after it.
+pub(crate) enum Remaining {
+    None,
+    Some,
+    /// Only the next page shows whether there is more.
+    Unknown,
+}
+
+impl Remaining {
+    pub(crate) fn by_total(page: &impl Page, seen: u64) -> Self {
+        if seen < page.total() {
+            Self::Some
+        } else {
+            Self::None
+        }
     }
 }
 
@@ -177,8 +195,8 @@ enum Cursor<B> {
         page: u32,
         seen: u64,
     },
-    /// The page limit and the total were reached together, but the builder
-    /// cannot rule out more items. Only an empty `page` shows that none remain.
+    /// The page limit was reached, and only an empty `page` would show that
+    /// nothing remains.
     AtLimit {
         builder: B,
         page: u32,
@@ -236,16 +254,17 @@ async fn next_page<'a, B: Paged<'a>>(
     let count = result.items().len() as u64;
     let seen = seen.saturating_add(count);
     let at_limit = max_pages.is_some_and(|max| page >= max);
-    let next = match page.checked_add(1) {
-        _ if count == 0 || !builder.has_more(&result, seen) => Cursor::Done,
-        Some(page) if at_limit && seen >= result.total() => Cursor::AtLimit {
-            builder: builder.after(&result),
-            page,
-        },
-        Some(page) if !at_limit => Cursor::Next {
+    let next = match (builder.remaining(&result, seen), page.checked_add(1)) {
+        _ if count == 0 => Cursor::Done,
+        (Remaining::None, _) => Cursor::Done,
+        (_, Some(page)) if !at_limit => Cursor::Next {
             builder: builder.after(&result),
             page,
             seen,
+        },
+        (Remaining::Unknown, Some(page)) => Cursor::AtLimit {
+            builder: builder.after(&result),
+            page,
         },
         _ => Cursor::Limited,
     };
