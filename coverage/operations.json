@@ -878,7 +878,7 @@
     "operation_id": "SetAlertsStatus",
     "scope": "Space",
     "contract": "partial",
-    "notes": "By alert IDs, or by query through set_alert_status_by_query, with typed status, close reason and update counts. runtime_fields is not modeled. Reasons need 9.2, custom reasons 9.4; 9.0 to 9.3 ignore runtime_mappings.",
+    "notes": "By alert IDs, or by query through set_alert_status_by_query, with typed status, close reason and update counts. runtime_fields is not modeled. Reasons need 9.2, custom reasons 9.4. runtime_mappings needs 8.19.22, 9.4.8 or 9.5.5; earlier patches of these versions, and 9.0 to 9.3, ignore it.",
     "live_evidence": {
       "outcome": "success",
       "test": "deployment.rs:agent_policy_delivery_ingestion_reassignment_and_unenrollment"

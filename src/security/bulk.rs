@@ -19,7 +19,7 @@ use crate::{
 #[non_exhaustive]
 pub enum RuleSelection {
     /// Saved-object IDs ([`DetectionRule::id`]), not stable `rule_id` values.
-    /// Kibana accepts up to 1,000, and only 100 before 9.4.
+    /// Kibana accepts up to 1,000, and only 100 before 9.4.3.
     Ids(Vec<String>),
     /// A KQL filter over rule attributes, as for
     /// [`FindRules::filter`](super::FindRules::filter). Kibana fails with HTTP
@@ -142,8 +142,14 @@ impl RuleEdit {
         }
     }
 
-    /// For edits of index patterns: also changes rules that use a data view,
-    /// replacing it with the patterns. Kibana skips those rules otherwise.
+    /// For edits of index patterns: also changes rules that use a data view.
+    /// Kibana skips those rules otherwise.
+    ///
+    /// Adding and setting patterns replaces the data view with them. Deleting
+    /// patterns removes the data view too, even if no pattern matches. A rule
+    /// that had only a data view is then left without a source and searches the
+    /// space's default indices, so use [`Self::set_index_patterns`] to move
+    /// rules off a data view.
     pub fn overwrite_data_views(mut self, overwrite: bool) -> Self {
         self.overwrite_data_views = Some(overwrite);
         self
