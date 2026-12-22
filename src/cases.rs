@@ -410,8 +410,10 @@ impl<'a> Cases<'a> {
     /// case's. A comment changed since then fails with HTTP 409.
     ///
     /// Alert attachments are left out on purpose. Kibana would replace their
-    /// alerts without updating the alerts themselves, so delete the attachment
-    /// and add another instead:
+    /// alerts without updating the alerts themselves. Delete the attachment and
+    /// add another instead, but not in a closed case: Kibana deletes the
+    /// attachment there and then refuses to add alerts with HTTP 400. Reopen the
+    /// case first, and keep the alert IDs in case the second step fails.
     ///
     /// ```compile_fail,E0308
     /// use crabana::cases::{AlertAttachment, SECURITY_OWNER};
@@ -524,9 +526,9 @@ impl<'a> Cases<'a> {
     /// incident may exist although the push failed, and the next push then
     /// creates a second one. HTTP 424 means that the connector failed, possibly
     /// after it created the incident. It adds the comments in a second step,
-    /// which fails if its account may not comment, for example. Other errors can
-    /// mean that Kibana did not record the incident in the case, such as after a
-    /// concurrent change to it.
+    /// which fails if its account may not comment, for example. HTTP 409 means
+    /// that the case changed during the push, so that Kibana did not record the
+    /// incident in it.
     ///
     /// A push can also change the versions of the comments it sends. No connector
     /// for cases works with a Basic license.

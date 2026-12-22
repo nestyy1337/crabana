@@ -830,9 +830,9 @@ async fn security_cases_comments_and_version_conflicts() {
         assert_eq!(metadata["extension"], "txt");
         // Only a read counts the comments without the other attachments.
         let read = cases.get(&case.id).send_json().await?;
-        assert_eq!(with_file.total_comments, attachments.len() as u64);
-        assert!(read.total_comments < with_file.total_comments);
-        assert_eq!(read.total_alerts, with_file.total_alerts);
+        assert_eq!(with_file.total_comments, 2, "the alert and the file");
+        assert_eq!(read.total_comments, 0);
+        assert_eq!((read.total_alerts, with_file.total_alerts), (1, 1));
         cases
             .delete_comment(&case.id, file["id"].as_str().unwrap())
             .send()
