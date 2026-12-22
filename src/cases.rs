@@ -1,4 +1,5 @@
-//! Cases and their comments. Updates use optimistic concurrency through case versions.
+//! Cases and their comments. Updates use optimistic concurrency through the
+//! version of the case, or of the comment they change.
 //!
 //! Create a [`NewCase`], then build [`CasePatch`] values with the IDs and versions
 //! from the latest read. The owner identifies the Kibana solution handling the
@@ -205,7 +206,7 @@ impl CasePatch {
     }
 }
 
-/// A comment body for [`Cases::add_comment`].
+/// A comment body for [`Cases::add_comment`] and [`Cases::update_comment`].
 #[derive(Clone, Debug, Serialize)]
 pub struct CaseComment {
     #[serde(rename = "type")]
@@ -295,6 +296,20 @@ pub struct CaseAlert {
     pub extra: Map<String, Value>,
 }
 
+/// A case that contains an alert, from [`Cases::find_by_alert`].
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct RelatedCase {
+    pub id: String,
+    pub title: String,
+    /// Optional because Kibana documents only the ID and title up to 9.3.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<CaseStatus>,
+    /// Fields such as `description`, `createdAt` and `totals`.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct CasePage {
@@ -380,6 +395,152 @@ impl<'a> Cases<'a> {
                 )
                 .json(comment),
         )
+    }
+
+    /// Replaces the text of a comment, whose owner cannot change, and returns the
+    /// updated case.
+    ///
+    /// `version` is the comment's own, from [`Self::find_comments`], not the
+    /// case's. A comment changed since then fails with HTTP 409.
+    ///
+    /// Alert attachments are left out on purpose. Kibana would replace their
+    /// alerts without updating the alerts themselves, so delete the attachment
+    /// and add another instead:
+    ///
+    /// ```compile_fail,E0308
+    /// use crabana::cases::{AlertAttachment, SECURITY_OWNER};
+    ///
+    /// # fn run(cases: crabana::cases::Cases<'_>) {
+    /// let alerts = AlertAttachment::new(SECURITY_OWNER, [("alert-id", "index")]);
+    /// // An `AlertAttachment` is not a `CaseComment`.
+    /// cases.update_comment("case-id", "comment-id", "version", &alerts);
+    /// # }
+    /// ```
+    ///
+    /// Changing a comment takes its text and version from the same read:
+    ///
+    /// ```no_run
+    /// use crabana::cases::{CaseComment, SECURITY_OWNER};
+    ///
+    /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
+    /// let cases = client.cases();
+    /// let page = cases.find_comments("case-id").send_json().await?;
+    /// let text = CaseComment::user(SECURITY_OWNER, "Confirmed as a false positive.");
+    /// for comment in &page.comments {
+    ///     let (Some(id), Some(version)) = (comment["id"].as_str(), comment["version"].as_str())
+    ///     else {
+    ///         continue;
+    ///     };
+    ///     if comment["comment"] == "Probably a false positive." {
+    ///         cases.update_comment("case-id", id, version, &text).send().await?;
+    ///     }
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn update_comment(
+        &self,
+        case_id: &str,
+        comment_id: &str,
+        version: &str,
+        comment: &CaseComment,
+    ) -> UpdateComment<'a> {
+        UpdateComment(
+            self.0
+                .request(
+                    Method::PATCH,
+                    Scope::Space,
+                    &["api", "cases", case_id, "comments"],
+                )
+                .json(comment)
+                .nonempty("id", comment_id)
+                .nonempty("version", version)
+                .field("id", comment_id)
+                .field("version", version),
+        )
+    }
+
+    /// Deletes one comment or attachment from the case.
+    ///
+    /// The ID of an attachment is in the `comments` of the case that
+    /// [`Self::add_comment`] or [`Self::attach_file`] returned, under
+    /// [`Case::extra`]. Keep it: on Kibana 9.0 and later, [`Self::get`] leaves
+    /// `comments` out, and [`Self::find_comments`] lists only text comments.
+    ///
+    /// Deleting an alert attachment also removes the case from the alert's
+    /// `kibana.alert.case_ids`, although Kibana only logs a failure to do so.
+    /// Deleting a file attachment only detaches the file, whose contents Kibana
+    /// keeps until the case is deleted.
+    pub fn delete_comment(&self, case_id: &str, comment_id: &str) -> DeleteComment<'a> {
+        DeleteComment(self.0.request(
+            Method::DELETE,
+            Scope::Space,
+            &["api", "cases", case_id, "comments", comment_id],
+        ))
+    }
+
+    /// Attaches a file and returns the updated case.
+    ///
+    /// Kibana takes the file's type from the extension of `file_name`, and lists
+    /// the file without it. It answers HTTP 400 for a name without an extension,
+    /// for one longer than 160 characters before the extension, and for types
+    /// other than common images except GIF, archives, plain text, CSV, JSON and
+    /// PDF. Put others, such as `.eml` or `.pcap`, in an archive. By default
+    /// Kibana accepts up to 100 MiB, or 10 MiB for an image.
+    pub fn attach_file(
+        &self,
+        case_id: &str,
+        file_name: &str,
+        contents: impl Into<Vec<u8>>,
+    ) -> AttachFile<'a> {
+        AttachFile(
+            self.0
+                .request(
+                    Method::POST,
+                    Scope::Space,
+                    &["api", "cases", case_id, "files"],
+                )
+                .file(file_name, "application/octet-stream", contents.into()),
+        )
+    }
+
+    /// Sends the case to an external incident system through a connector, and
+    /// returns the updated case. The first push through a connector creates an
+    /// incident, and later ones update it. If the space's case settings say so,
+    /// Kibana also closes the case, and with it the alerts it synchronizes.
+    ///
+    /// Kibana does not check that `connector_id` is the connector selected in the
+    /// case, but takes the incident's fields, such as a Jira issue type, from the
+    /// selected one. Select the connector in the case first.
+    ///
+    /// If the external system refuses the incident, Kibana answers HTTP 424. After
+    /// any other error, check that system before trying again. Kibana creates the
+    /// incident before it records it in the case. If that last step fails, such
+    /// as on a concurrent change to the case, the next push creates a second one.
+    ///
+    /// A push also changes the version of each comment it sends for the first
+    /// time. No connector for cases works with a Basic license.
+    pub fn push(&self, case_id: &str, connector_id: &str) -> PushCase<'a> {
+        PushCase(
+            self.0
+                .request(
+                    Method::POST,
+                    Scope::Space,
+                    &["api", "cases", case_id, "connector", connector_id, "_push"],
+                )
+                .json(&json!({})),
+        )
+    }
+
+    /// The cases an alert is attached to, given the alert's `_id`, without paging.
+    /// Kibana leaves out cases the user may not read, and those beyond 10,000.
+    /// Elastic marks this route as a technical preview.
+    pub fn find_by_alert(&self, alert_id: &str) -> FindCasesByAlert<'a> {
+        FindCasesByAlert(self.0.request(
+            Method::GET,
+            Scope::Space,
+            &["api", "cases", "alerts", alert_id],
+        ))
     }
 
     /// One page of the case's user comments. Alert attachments are not
@@ -477,6 +638,38 @@ endpoint! {
 endpoint! {
     /// `POST /api/cases/{caseId}/comments`
     AddComment => Case
+}
+
+endpoint! {
+    /// `PATCH /api/cases/{caseId}/comments`
+    UpdateComment => Case
+}
+
+endpoint! {
+    /// `DELETE /api/cases/{caseId}/comments/{commentId}`
+    DeleteComment => Empty
+}
+
+endpoint! {
+    /// `POST /api/cases/{caseId}/files`
+    AttachFile => Case
+}
+
+endpoint! {
+    /// `POST /api/cases/{caseId}/connector/{connectorId}/_push`
+    PushCase => Case
+}
+
+endpoint! {
+    /// `GET /api/cases/alerts/{alertId}`
+    FindCasesByAlert => Vec<RelatedCase>
+}
+
+impl FindCasesByAlert<'_> {
+    /// Restricts results to an owner such as [`SECURITY_OWNER`]. Repeat for several owners.
+    pub fn owner(self, owner: &str) -> Self {
+        Self(self.0.append_param("owner", owner))
+    }
 }
 
 endpoint! {

@@ -27,6 +27,7 @@ This project follows [Semantic Versioning](https://semver.org/). Until 1.0, mino
 - `Kibana::value_lists` manages the value lists that exception entries refer to, with import, export and cursor paging. `ValueList::reference` gives the reference for `Entry::List`.
 - Fleet outputs, Fleet Server hosts and agent download sources can be created, read, changed and deleted. `Fleet::output_health` reports an output's last state.
 - `Fleet::update_agent`, `delete_agent` and `agent_tags`; `upgrade_package_policies` and `preview_package_policy_upgrade`; `find_uninstall_tokens` and `get_uninstall_token`.
+- `Cases::update_comment`, `delete_comment`, `attach_file`, `push` and `find_by_alert`.
 - `Fleet::reassign_agent_action` returns a trackable submission for one agent. `Fleet::wait_for_success` rejects dry runs, incomplete actions and partial failures.
 - `NewAgentPolicy::id` and `NewPackagePolicy::id` set stable IDs on creation.
 - `ResultExt::optional` maps only HTTP 404 to `None`. Exception entries and list references now support equality.
