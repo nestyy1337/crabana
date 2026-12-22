@@ -425,13 +425,19 @@ impl NewPackagePolicy {
         self
     }
 
-    /// Replaces package policy `id` with this definition. Inputs and variables
-    /// this definition does not set revert to package defaults; to change a
-    /// retrieved policy instead, use [`PackagePolicy::edit`].
+    /// Replaces package policy `id` with this definition. To change a retrieved
+    /// policy and keep everything else, use [`PackagePolicy::edit`] instead.
     ///
-    /// Kibana keeps other settings that are left out, such as
-    /// `additional_datastreams_permissions` and, from 9.0 on, `output_id`. To
-    /// clear them, set an empty list or null with [`field`](Self::field).
+    /// - Inputs and variables this definition does not set revert to package
+    ///   defaults.
+    /// - The policy belongs only to the agent policies set with
+    ///   [`policy_id`](Self::policy_id). Without any, Kibana removes it from all
+    ///   of them with an Enterprise license, and fails with other licenses.
+    /// - A disabled policy is enabled again.
+    /// - Kibana keeps `additional_datastreams_permissions` and, from 9.0 on,
+    ///   `output_id` when they are left out. Clear the permissions with an empty
+    ///   list, because null leaves them in place without an error, and
+    ///   `output_id` with null.
     ///
     /// An explicit [`Self::id`] must match the replacement ID.
     pub fn replacing<'p>(&'p self, id: &'p str) -> PackagePolicyUpdate<'p> {

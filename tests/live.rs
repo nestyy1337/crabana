@@ -1168,6 +1168,22 @@ async fn fleet_policy_and_integration_lifecycle() {
             .json()
             .await?
             .item;
+        if kibana_at_least(9, 1) {
+            let field = "additional_datastreams_permissions";
+            assert_eq!(current.extra[field], json!(["logs-krs.audit-*"]));
+            let cleared = integration("Updated integration test").field(field, json!([]))?;
+            fleet
+                .update_package_policy(cleared.replacing(&attached.id))
+                .send()
+                .await?;
+            let cleared = fleet.get_package_policy(&attached.id).send_json().await?;
+            assert_eq!(cleared.item.extra[field], json!([]));
+        }
+        let current = fleet
+            .get_package_policy(&attached.id)
+            .send_json()
+            .await?
+            .item;
         let renamed = format!("krs-system-edited-{space_id}");
         let edited = fleet
             .update_package_policy(
