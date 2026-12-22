@@ -685,6 +685,19 @@
     "notes": "Kibana and Elasticsearch privileges, description, metadata and createOnly; other settings only as caller-supplied JSON."
   },
   {
+    "wrapper": "security.bulk_rule_action",
+    "method": "POST",
+    "path": "/api/detection_engine/rules/_bulk_action",
+    "operation_id": "PerformRulesBulkAction",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Enable, disable, delete, duplicate, edit, run and fill gaps by rule IDs, KQL or every rule, with dry_run. Edits without a constructor through RuleEdit::new. No export action or gap filters. Partial failures arrive as HTTP 500. Kibana 9.0 lacks fill_gaps and suppression edits. Enable, run and fill gaps are not covered live.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:detection_rules_crud_export_import_and_space_isolation"
+    }
+  },
+  {
     "wrapper": "security.create_alerts_index",
     "method": "POST",
     "path": "/api/detection_engine/index",
@@ -776,6 +789,15 @@
     }
   },
   {
+    "wrapper": "security.install_prebuilt_rules",
+    "method": "PUT",
+    "path": "/api/detection_engine/rules/prepackaged",
+    "operation_id": "InstallPrebuiltRulesAndTimelines",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Typed counts. Updates discard rule customizations. The deployment tests have no prebuilt rules package, so installation is not covered live."
+  },
+  {
     "wrapper": "security.patch_rule",
     "method": "PATCH",
     "path": "/api/detection_engine/rules",
@@ -789,6 +811,32 @@
     }
   },
   {
+    "wrapper": "security.prebuilt_rules_status",
+    "method": "GET",
+    "path": "/api/detection_engine/rules/prepackaged/_status",
+    "operation_id": "ReadPrebuiltRulesAndTimelinesStatus",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Typed rule counts; Timeline counts in an extensible map.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:detection_rules_crud_export_import_and_space_isolation"
+    }
+  },
+  {
+    "wrapper": "security.preview_rule",
+    "method": "POST",
+    "path": "/api/detection_engine/rules/preview",
+    "operation_id": "RulePreview",
+    "scope": "Space",
+    "contract": "partial",
+    "notes": "Any rule definition with a run count and end time; typed logs. enable_logged_requests is not exposed, and the preview alerts are only in Elasticsearch.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:detection_rules_crud_export_import_and_space_isolation"
+    }
+  },
+  {
     "wrapper": "security.privileges",
     "method": "GET",
     "path": "/api/detection_engine/privileges",
@@ -796,6 +844,19 @@
     "scope": "Space",
     "contract": "unreviewed",
     "notes": "JSON privilege response.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "live.rs:detection_rules_crud_export_import_and_space_isolation"
+    }
+  },
+  {
+    "wrapper": "security.rule_tags",
+    "method": "GET",
+    "path": "/api/detection_engine/tags",
+    "operation_id": "ReadTags",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "List of tags.",
     "live_evidence": {
       "outcome": "success",
       "test": "live.rs:detection_rules_crud_export_import_and_space_isolation"
@@ -817,10 +878,36 @@
     "operation_id": "SetAlertsStatus",
     "scope": "Space",
     "contract": "partial",
-    "notes": "By alert IDs, with typed status and update counts. Updates by query, close reasons and runtime fields are not modeled.",
+    "notes": "By alert IDs, or by query through set_alert_status_by_query, with typed status, close reason and update counts. runtime_fields is not modeled. Reasons need 9.2, custom reasons 9.4; 9.0 to 9.3 ignore runtime_mappings.",
     "live_evidence": {
       "outcome": "success",
-      "test": "live.rs:security_cases_comments_and_version_conflicts"
+      "test": "deployment.rs:agent_policy_delivery_ingestion_reassignment_and_unenrollment"
+    }
+  },
+  {
+    "wrapper": "security.update_alert_assignees",
+    "method": "POST",
+    "path": "/api/detection_engine/signals/assignees",
+    "operation_id": "SetAlertAssignees",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "By alert IDs, with user profile IDs to add and remove; typed update counts. Live with an ID that belongs to no user, which Kibana accepts.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "deployment.rs:agent_policy_delivery_ingestion_reassignment_and_unenrollment"
+    }
+  },
+  {
+    "wrapper": "security.update_alert_tags",
+    "method": "POST",
+    "path": "/api/detection_engine/signals/tags",
+    "operation_id": "SetAlertTags",
+    "scope": "Space",
+    "contract": "unreviewed",
+    "notes": "By alert IDs, with tags to add and remove; typed update counts.",
+    "live_evidence": {
+      "outcome": "success",
+      "test": "deployment.rs:agent_policy_delivery_ingestion_reassignment_and_unenrollment"
     }
   },
   {

@@ -38,15 +38,26 @@
 //! # Ok(())
 //! # }
 //! ```
+mod bulk;
 mod export;
+mod library;
 mod rules;
+mod triage;
 
+pub use bulk::{
+    BulkRuleAction, RuleBulkAttributes, RuleBulkResult, RuleBulkRules, RuleBulkSummary, RuleEdit,
+    RuleOperation, RuleSelection,
+};
 pub use export::{ExportSummary, MissingRule, RuleExport};
-
+pub use library::{
+    InstallPrebuiltRules, PrebuiltInstall, PrebuiltRuleCounts, PrebuiltRulesStatus, PreviewRule,
+    RulePreviewLog, RulePreviewResult, RuleTags,
+};
 pub use rules::{
     QueryLanguage, QueryRule, RuleFields, RuleKind, Threat, ThreatReference, ThreatTechnique,
     Threshold,
 };
+pub use triage::{CloseReason, SetAlertStatusByQuery, UpdateAlertAssignees, UpdateAlertTags};
 
 use std::{fmt, time::Duration};
 
@@ -651,13 +662,13 @@ impl fmt::Display for AlertStatus {
 }
 
 /// The Elasticsearch update-by-query summary Kibana returns for
-/// [`Security::set_alert_status`].
+/// [`Security::set_alert_status`] and the other alert updates.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[non_exhaustive]
 pub struct AlertStatusUpdate {
-    /// Alerts that matched the IDs.
+    /// Alerts that matched the IDs or query.
     pub total: u64,
-    /// Alerts whose status was written, including ones that already had it.
+    /// Alerts that were written, including ones that already had the values.
     pub updated: u64,
     #[serde(default)]
     pub version_conflicts: u64,

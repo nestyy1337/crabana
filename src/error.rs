@@ -207,8 +207,9 @@ impl Error {
         }
     }
 
-    /// The `message` field of a Kibana JSON error body, when present. A list of
-    /// messages, as the detection engine sends, is joined with `; `. It can
+    /// The `message` field of a Kibana JSON error body, when present. The
+    /// Security solution also sends a list of messages, joined here with `; `,
+    /// or an object around either, of which this returns the text. It can
     /// quote request values, such as a rule name or a rejected query.
     pub fn message(&self) -> Option<String> {
         let Self::Api { body, .. } = self else {
@@ -244,13 +245,19 @@ const REASON_LIMIT: usize = 300;
 
 pub(crate) fn body_message(body: &str) -> Option<String> {
     let value: Value = serde_json::from_str(body).ok()?;
-    match value.get("message")? {
-        Value::String(message) => Some(message.clone()),
-        // The detection engine lists its own validation failures.
+    message_text(value.get("message")?)
+}
+
+/// Most of Kibana sends `message` as a string. The detection engine also sends a
+/// list of validation failures, and `{"errors": [...]}` for a failed rule preview.
+fn message_text(message: &Value) -> Option<String> {
+    match message {
+        Value::String(text) => Some(text.clone()),
         Value::Array(messages) => {
-            let messages: Vec<&str> = messages.iter().filter_map(Value::as_str).collect();
+            let messages: Vec<String> = messages.iter().filter_map(message_text).collect();
             (!messages.is_empty()).then(|| messages.join("; "))
         }
+        Value::Object(object) => message_text(object.get("errors")?),
         _ => None,
     }
 }

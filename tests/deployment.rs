@@ -8,7 +8,7 @@ use crabana::{
     },
     http::{Certificate, Credentials, StatusCode, TransportBuilder, Url},
     poll::{PollOptions, WaitOutcome},
-    security::{QueryRule, RuleSelector},
+    security::{AlertHit, AlertStatus, CloseReason, QueryRule, RuleSelector},
 };
 use futures_util::TryStreamExt;
 use serde_json::{Value, json};
@@ -629,6 +629,63 @@ async fn alerts_for(rule_id: &str) -> u64 {
     .await
 }
 
+/// Tags, assigns and closes a rule's alerts, and reads the stored result back.
+async fn triage_alerts_of(client: &Kibana, rule_id: &str) {
+    let security = client.security();
+    let by_rule = json!({"term": {"kibana.alert.rule.rule_id": rule_id}});
+    let search = || {
+        security
+            .search_alerts()
+            .query(&by_rule)
+            .send_typed::<AlertHit>()
+    };
+    let id = search().await.unwrap().hits.hits[0].id.clone();
+
+    let tagged = security
+        .update_alert_tags([&id])
+        .add_tags(["krs-triage"])
+        .send_json()
+        .await
+        .unwrap();
+    assert_eq!((tagged.total, tagged.updated), (1, 1));
+    let assigned = security
+        .update_alert_assignees([&id])
+        .assign(["u_krs"])
+        .send_json()
+        .await
+        .unwrap();
+    assert_eq!((assigned.total, assigned.updated), (1, 1));
+
+    let closed = security
+        .set_alert_status_by_query(AlertStatus::Closed, &by_rule)
+        .reason(&CloseReason::BenignPositive)
+        .proceed_on_conflict(true)
+        .send_json()
+        .await
+        .unwrap();
+    assert!(closed.updated >= 1, "{closed:?}");
+
+    let alerts = search().await.unwrap();
+    let alert = alerts.hits.hits.iter().find(|hit| hit.id == id).unwrap();
+    let source = alert.source.as_ref().unwrap();
+    assert_eq!(source["kibana.alert.workflow_tags"], json!(["krs-triage"]));
+    assert_eq!(
+        source["kibana.alert.workflow_assignee_ids"],
+        json!(["u_krs"])
+    );
+    assert_eq!(source["kibana.alert.workflow_status"], "closed");
+    if kibana_at_least(9, 2) {
+        assert_eq!(source["kibana.alert.workflow_reason"], "benign_positive");
+    }
+
+    let reopened = security
+        .set_alert_status(AlertStatus::Open, [&id])
+        .send_json()
+        .await
+        .unwrap();
+    assert_eq!(reopened.updated, 1);
+}
+
 #[tokio::test]
 #[ignore = "requires the disposable deployment runner with a real Agent"]
 async fn agent_policy_delivery_ingestion_reassignment_and_unenrollment() {
@@ -819,6 +876,8 @@ async fn agent_policy_delivery_ingestion_reassignment_and_unenrollment() {
         );
         tokio::time::sleep(Duration::from_secs(2)).await;
     }
+    triage_alerts_of(&client, &rule.rule_id).await;
+
     client
         .security()
         .patch_rule(RuleSelector::Id(&rule.id))
