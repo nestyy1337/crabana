@@ -93,7 +93,7 @@ async fn kafka_updates_keep_the_login_and_tls_settings() {
     // but rejects it.
     let old = json!({"id": "old"});
     let changed = kafka(json!({
-        "secrets": {"password": {"id": "stored"}, "service_token": old}
+        "password": "both", "secrets": {"password": {"id": "stored"}, "service_token": old}
     }));
     mock.json(json!({"item": changed}));
     fleet.update_output(&changed).send().await.unwrap();

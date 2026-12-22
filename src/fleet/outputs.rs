@@ -235,8 +235,13 @@ impl<'a> Fleet<'a> {
             kept.push("service_token");
         }
 
+        let secrets = extra.get("secrets").cloned().unwrap_or_default();
         for name in kept {
-            if let Some(value) = extra.get(name).filter(|value| !value.is_null()) {
+            if let Some(value) = extra.get(name)
+                && !value.is_null()
+                // Another client can store both forms, which 8.19 then rejects.
+                && !secrets[name]["id"].is_string()
+            {
                 request = request.field(name, value);
             }
         }
@@ -311,7 +316,8 @@ impl UpdateOutput<'_> {
     }
 
     /// Changes how a Kafka output authenticates: `none`, `user_pass`, `ssl` or
-    /// `kerberos`. Only for Kafka outputs.
+    /// `kerberos`. Up to 9.4, `none` also needs a `connection_type`. Do not call
+    /// this for an output of another type, which Kibana would turn into a Kafka one.
     ///
     /// Removes the current username, plain password and SASL mechanism, so set new
     /// ones after this call. A password in `secrets` stays until you remove it
@@ -338,9 +344,10 @@ impl UpdateOutput<'_> {
     /// A credential such as `password`, `service_token` or the key in `ssl` is
     /// stored either in that plain field or in `secrets`. A call that would put
     /// it in both fails before HTTP. To move it, first remove it from its old
-    /// place. Kibana 8.19 cannot move a `password` into `secrets`. On 9.5 an output
-    /// can have a login without `user_pass`, and the builder does not notice its
-    /// plain password.
+    /// place. For a `password`, call [`auth_type`](Self::auth_type) and set the
+    /// login again, because Kibana 8.19 does not accept null. On 9.5 an output can
+    /// have a login without `user_pass`, and the builder does not notice its plain
+    /// password.
     ///
     /// `secrets` are added to the stored ones. An empty object removes them all;
     /// to remove one of several, do that and set the others again in a second
