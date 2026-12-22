@@ -371,9 +371,9 @@ impl UpdateFleetServerHost<'_> {
 
     /// Sets any other field, such as `ssl`, which Kibana 9.1 and later support.
     ///
-    /// A key is stored either in `ssl` or in `secrets`. A call that would put it
-    /// in both, or leave out one of several stored secrets, fails before HTTP, as
-    /// for [`UpdateOutput::field`](super::UpdateOutput::field).
+    /// A key is stored either in `ssl` or in `secrets`, and a call that would put
+    /// it in both fails before HTTP. `secrets` are added to the stored ones, as for
+    /// [`UpdateOutput::field`](super::UpdateOutput::field).
     pub fn field(self, name: &str, value: impl Serialize) -> Self {
         Self(set_field(self.0, name, value))
     }

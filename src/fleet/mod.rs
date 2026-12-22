@@ -149,36 +149,30 @@ pub struct FleetPage<T> {
 /// deletes stored secrets that an update does not mention.
 fn keep_secrets<'a>(request: Request<'a>, retrieved: &Map<String, Value>) -> Request<'a> {
     match retrieved.get("secrets") {
-        // Left out if empty, so that an empty object in the request always means
-        // that the caller removes the secrets.
-        Some(Value::Object(secrets)) if !secrets.is_empty() => request.field("secrets", secrets),
-        _ => request,
+        None | Some(Value::Null) => request,
+        Some(secrets) => request.field("secrets", secrets),
     }
 }
 
-/// Sets a field of an update that sends stored secrets along, unless the update
-/// then has the same credential in a plain field and in `secrets`. Given both,
-/// Kibana fails or stores the two side by side. Dropping the reference here is
-/// no way out: Kibana deletes that secret, but goes on referring to it if
-/// another one remains. New `secrets` that leave one out are refused for the same
-/// reason; only an empty object removes them cleanly.
+/// Sets a field of an update that sends stored secrets along. New `secrets` are
+/// merged into those: Kibana deletes one that is left out, but goes on referring
+/// to it. Only an empty object removes them cleanly, all of them.
+///
+/// The same credential in a plain field and in `secrets` is refused, because
+/// Kibana fails or stores the two side by side.
 fn set_field<'a>(request: Request<'a>, name: &str, value: impl Serialize) -> Request<'a> {
-    let none = json!({});
     let stored = request.json_body().map(|body| body["secrets"].clone());
-    let request = request.field(name, value);
+    let mut request = request.field(name, value);
 
-    let secrets = request.json_body().map(|body| &body["secrets"]);
-    if name == "secrets" && secrets != Some(&none) {
-        if stored.as_ref() == Some(&none) {
+    let new = request.json_body().map(|body| body["secrets"].clone());
+    if name == "secrets" && new != Some(json!({})) {
+        let mut secrets = stored.unwrap_or_default();
+        if !merge_secrets(&mut secrets, new.unwrap_or_default()) {
             return request.invalid(
-                "secrets cannot be removed and set in one update; set them in a second one".into(),
+                "a secret must not be empty; an empty secrets object removes them all".into(),
             );
         }
-        if drops_secret(&stored.unwrap_or_default(), secrets.unwrap_or(&Value::Null)) {
-            return request.invalid(
-                "secrets must contain every stored secret; an empty object removes them all".into(),
-            );
-        }
+        request = request.field("secrets", secrets);
     }
 
     let conflict = request.json_body().is_some_and(|body| match name {
@@ -195,15 +189,19 @@ fn set_field<'a>(request: Request<'a>, name: &str, value: impl Serialize) -> Req
     }
 }
 
-/// Whether `new` leaves out a secret that `stored` has. A stored one is an object
-/// with its `id`. Kibana reads an empty string as a missing secret.
-fn drops_secret(stored: &Value, new: &Value) -> bool {
-    match stored {
-        Value::Null => false,
-        Value::Object(nested) if !nested.contains_key("id") => nested
-            .iter()
-            .any(|(name, stored)| drops_secret(stored, &new[name])),
-        _ => new.is_null() || new == "",
+/// Returns false for an empty secret, which Kibana reads as a missing one. A
+/// stored secret is an object with its `id`.
+fn merge_secrets(stored: &mut Value, new: Value) -> bool {
+    match (stored, new) {
+        (_, Value::Null) => false,
+        (_, Value::String(text)) if text.is_empty() => false,
+        (Value::Object(stored), Value::Object(new)) if !stored.contains_key("id") => new
+            .into_iter()
+            .all(|(name, new)| merge_secrets(stored.entry(name).or_insert(Value::Null), new)),
+        (stored, new) => {
+            *stored = new;
+            true
+        }
     }
 }
 

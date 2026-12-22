@@ -5,10 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{Fleet, Item, keep_secrets, set_field};
-use crate::{Result, Scope, http::Method, request::endpoint};
-
-/// The credentials of a remote Elasticsearch output.
-const TOKENS: [&str; 2] = ["service_token", "kibana_api_key"];
+use crate::{Request, Result, Scope, http::Method, request::endpoint};
 
 /// An output returned by Fleet.
 ///
@@ -185,11 +182,6 @@ impl<'a> Fleet<'a> {
     /// retrieved. Retrieve the output just before changing it, so that they are
     /// current.
     ///
-    /// Do not set `type` unless you change it. When Kibana receives a `type`, it
-    /// also resets settings that belong to it and are missing from the request,
-    /// such as the preset. For a Kafka output the builder sends it, together with
-    /// the settings that Kibana would then reset.
-    ///
     /// Of an output configured in `kibana.yml`, only the settings its
     /// `allow_edit` names can change. If that output has secrets, Kibana before
     /// 9.2 rejects every update with HTTP 400.
@@ -218,30 +210,18 @@ impl<'a> Fleet<'a> {
         // When Kibana rewrites the encrypted fields, it stores TLS settings that
         // are missing from the request in a form it cannot read back.
         let mut kept = vec!["proxy_id", "ssl"];
-        match output.output_type.as_str() {
-            "kafka" => {
-                // With the type, every version clears a login that is left out.
-                // Without it, some keep the login and others clear half of it.
-                request = request.field("type", "kafka");
-                kept.push("sasl");
-                if output.extra.get("auth_type").and_then(Value::as_str) == Some("user_pass") {
-                    kept.extend(["auth_type", "username", "password"]);
-                }
-            }
-            // Sent so that `field` notices when a token is also set in `secrets`.
-            "remote_elasticsearch" => kept.extend(TOKENS),
-            _ => {}
+        // For a missing username or password, Kibana 9.0 to 9.4 stores null. With
+        // another authentication they reject a login, and later versions keep it.
+        if output.extra.get("auth_type").and_then(Value::as_str) == Some("user_pass") {
+            kept.extend(["auth_type", "username", "password"]);
+        }
+        // Sent so that `field` notices when the token is also set in `secrets`.
+        if output.output_type == "remote_elasticsearch" {
+            kept.push("service_token");
         }
 
         for name in kept {
-            let is_secret = output
-                .extra
-                .get("secrets")
-                .is_some_and(|secrets| secrets[name]["id"].is_string());
-            if let Some(value) = output.extra.get(name)
-                && !value.is_null()
-                && !is_secret
-            {
+            if let Some(value) = output.extra.get(name).filter(|value| !value.is_null()) {
                 request = request.field(name, value);
             }
         }
@@ -309,8 +289,8 @@ impl UpdateOutput<'_> {
     }
 
     /// Selects a proxy, or none. Do not select one for a Kafka output, which does
-    /// not support it. Earlier patches then replace the output's TLS settings with
-    /// those of the proxy, and later ones clear the proxy.
+    /// not support it. Earlier patches then mix the proxy's TLS settings into those
+    /// of the output, and later ones clear the proxy.
     pub fn proxy_id(self, id: Option<&str>) -> Self {
         Self(self.0.field("proxy_id", id))
     }
@@ -321,24 +301,21 @@ impl UpdateOutput<'_> {
     /// another: `username` with `auth_type`, `compression_level` with
     /// `compression`, and `connection_type` with an `auth_type` of `none`.
     ///
-    /// Setting `auth_type` to anything but `user_pass` also removes the stored
-    /// username and plain password. A password in `secrets` stays until you
-    /// remove it there.
+    /// Changing `auth_type` from `user_pass` also removes the stored username and
+    /// plain password, so set it before a new login. A password in `secrets` stays
+    /// until you remove it there.
     ///
-    /// Do not change the `type` of an output that has secrets. Kibana rejects
-    /// most of them for another type; create a new output instead.
+    /// Do not change the `type`; create a new output instead. Kibana rejects
+    /// settings of the old type, and goes on returning its secrets, which can make
+    /// later updates fail with HTTP 400.
     ///
     /// A credential such as `password`, `service_token` or the key in `ssl` is
     /// stored either in that plain field or in `secrets`. A call that would put
-    /// it in both fails before HTTP, so change it where it is. To move it, first
-    /// remove it from its old place, for example by setting `ssl` without the
-    /// key, and then set it in the new one. Kibana 8.19 cannot move a `password`
-    /// into `secrets`.
+    /// it in both fails before HTTP. To move it, first remove it from its old
+    /// place. Kibana 8.19 cannot move a `password` into `secrets`.
     ///
-    /// Change one secret in a copy of the retrieved ones. Kibana deletes a secret
-    /// that the new value leaves out, but goes on referring to it in the output,
-    /// so such a call fails before HTTP. An empty object removes all secrets. To
-    /// remove one of several, do that first and set the others again in a second
+    /// `secrets` are added to the stored ones. An empty object removes them all;
+    /// to remove one of several, do that and set the others again in a second
     /// update. Kibana 8.19 refuses to remove the password of a Kafka output that
     /// still uses it, so change `auth_type` in the same update.
     ///
@@ -346,36 +323,26 @@ impl UpdateOutput<'_> {
     /// # async fn run(client: &crabana::Kibana) -> crabana::Result<()> {
     /// let fleet = client.fleet();
     /// let output = fleet.get_output("kafka").send_json().await?.item;
-    /// let mut secrets = output.extra["secrets"].clone();
-    /// secrets["password"] = "new password".into();
+    /// let secrets = serde_json::json!({"password": "new password"});
     /// fleet.update_output(&output).field("secrets", secrets).send().await?;
     /// # Ok(())
     /// # }
     /// ```
     pub fn field(self, name: &str, value: impl Serialize) -> Self {
-        let mut request = set_field(self.0, name, value);
-        let value = request
-            .json_body()
-            .and_then(|body| body[name].as_str())
-            .unwrap_or_default()
-            .to_owned();
-        // Kibana rejects a login that the new type or authentication cannot use.
-        if name == "auth_type" && value != "user_pass" {
-            for name in ["username", "password"] {
-                request = request.without_field(name);
-            }
+        let user_pass = |request: &Request<'_>| {
+            request
+                .json_body()
+                .is_some_and(|body| body["auth_type"] == "user_pass")
+        };
+        let had_login = user_pass(&self.0);
+        let request = set_field(self.0, name, value);
+        if !had_login || user_pass(&request) {
+            return Self(request);
         }
-        if name == "type" && value != "kafka" {
-            for name in ["auth_type", "username", "password", "sasl"] {
-                request = request.without_field(name);
-            }
-        }
-        if name == "type" && value != "remote_elasticsearch" {
-            for name in TOKENS {
-                request = request.without_field(name);
-            }
-        }
-        Self(request)
+        // Kibana rejects the login with another authentication, and clears the
+        // stored one only if it receives the type.
+        let request = request.without_field("username").without_field("password");
+        Self(request.field("type", "kafka"))
     }
 }
 

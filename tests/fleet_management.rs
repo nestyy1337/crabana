@@ -41,11 +41,9 @@ async fn kafka_updates_keep_the_login_and_tls_settings() {
         output.as_object_mut().unwrap().extend(credentials);
         serde_json::from_value(output).unwrap()
     };
-    // Kibana clears each of these that an update with the type leaves out.
     let unchanged = json!({
-        "name": "Kafka", "is_default": false, "is_default_monitoring": false, "type": "kafka",
-        "auth_type": "user_pass", "username": "shipper", "ssl": {"certificate": "cert"},
-        "sasl": {"mechanism": "PLAIN"}
+        "name": "Kafka", "is_default": false, "is_default_monitoring": false,
+        "auth_type": "user_pass", "username": "shipper", "ssl": {"certificate": "cert"}
     });
     let with = |fields: Value| {
         let mut body = unchanged.clone();
@@ -69,32 +67,27 @@ async fn kafka_updates_keep_the_login_and_tls_settings() {
         mock.take().body(expected);
     }
 
-    // Kibana rejects a login that the new authentication or type cannot use.
+    // Kibana rejects a login that the new authentication cannot use, and clears the
+    // stored one only if it receives the type.
     mock.json(json!({"item": plain}));
     let update = fleet.update_output(&plain).field("auth_type", "ssl");
     update.send().await.unwrap();
-    let mut expected = with(json!({"auth_type": "ssl"}));
+    let mut expected = with(json!({"auth_type": "ssl", "type": "kafka"}));
     expected.as_object_mut().unwrap().remove("username");
     mock.take().body(expected);
 
-    let leftover = kafka(json!({"auth_type": "ssl"}));
-    mock.json(json!({"item": leftover}));
-    let update = fleet.update_output(&leftover).field("topic", "changed");
+    // Without the type, Kibana 9.5 keeps a login next to a client certificate, and
+    // accepts the secret of a type the output no longer has.
+    let changed = json!({
+        "auth_type": "ssl", "password": "plain", "secrets": {"service_token": {"id": "old"}}
+    });
+    let output = kafka(changed);
+    mock.json(json!({"item": output}));
+    let update = fleet.update_output(&output).name("Renamed");
     update.send().await.unwrap();
     mock.take().body(json!({
-        "name": "Kafka", "is_default": false, "is_default_monitoring": false, "type": "kafka",
-        "ssl": {"certificate": "cert"}, "sasl": {"mechanism": "PLAIN"}, "topic": "changed"
-    }));
-
-    mock.json(json!({"item": plain}));
-    let update = fleet
-        .update_output(&plain)
-        .hosts(["logstash.example:5044"])
-        .field("type", "logstash");
-    update.send().await.unwrap();
-    mock.take().body(json!({
-        "name": "Kafka", "is_default": false, "is_default_monitoring": false, "type": "logstash",
-        "hosts": ["logstash.example:5044"], "ssl": {"certificate": "cert"}
+        "name": "Renamed", "is_default": false, "is_default_monitoring": false,
+        "ssl": {"certificate": "cert"}, "secrets": {"service_token": {"id": "old"}}
     }));
 
     // Up to 9.1 Kibana keeps the token of an output that used to be a remote
@@ -400,38 +393,22 @@ async fn output_updates_keep_what_kibana_would_reset_or_delete() {
         "password": "plain"
     }));
 
-    // Kibana would delete the secret that is left out, but keep its reference.
-    for partial in [
-        json!({"password": "new"}),
-        json!({"password": "new", "ssl": {}}),
-        json!({"password": "new", "ssl": {"key": ""}}),
-        json!(null),
-    ] {
-        let update = fleet.update_output(&kafka).field("secrets", partial);
+    // Kibana would delete a secret that is left out or empty, but keep its reference.
+    mock.json(json!({"item": output()}));
+    let update = fleet
+        .update_output(&kafka)
+        .field("secrets", json!({"password": "new"}));
+    update.send().await.unwrap();
+    mock.take().body(json!({
+        "name": "Cold", "is_default": false, "is_default_monitoring": true,
+        "secrets": {"password": "new", "ssl": {"key": {"id": "stored-key"}}}
+    }));
+    for empty in [json!({"ssl": {"key": ""}}), json!(null)] {
+        let update = fleet.update_output(&kafka).field("secrets", empty);
         let error = update.send().await.unwrap_err();
         assert!(matches!(error, Error::InvalidRequest(_)), "{error:?}");
     }
     assert_eq!(mock.request_count(), 0);
-
-    // Only the last value reaches Kibana, so this would do the same.
-    let update = fleet
-        .update_output(&kafka)
-        .field("secrets", json!({}))
-        .field("secrets", json!({"password": "new"}));
-    let error = update.send().await.unwrap_err();
-    assert!(matches!(error, Error::InvalidRequest(_)), "{error:?}");
-    assert_eq!(mock.request_count(), 0);
-
-    let mut rotated = kafka.extra["secrets"].clone();
-    rotated["password"] = json!("new");
-    mock.json(json!({"item": output()}));
-    let update = fleet
-        .update_output(&kafka)
-        .field("secrets", rotated.clone());
-    update.send().await.unwrap();
-    mock.take().body(json!({
-        "name": "Cold", "is_default": false, "is_default_monitoring": true, "secrets": rotated
-    }));
 
     // A plain token of a remote cluster has to be removed before it can move.
     let mut remote = output();

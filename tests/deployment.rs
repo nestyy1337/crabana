@@ -678,8 +678,7 @@ async fn fleet_output_secrets_survive_unrelated_changes() {
         assert_eq!(output.extra["username"], "shipper");
         assert_eq!(output.extra["ssl"]["certificate"], "public");
 
-        let mut secrets = stored.clone();
-        secrets["ssl"]["key"] = json!("three");
+        let secrets = json!({"ssl": {"key": "three"}});
         let update = fleet.update_output(&output).field("secrets", secrets);
         update.send().await?;
         let output = fleet.get_output(&id).send_json().await?.item;
@@ -728,6 +727,25 @@ async fn fleet_output_secrets_survive_unrelated_changes() {
         assert_eq!(output.extra["auth_type"], "ssl");
         assert_eq!(output.extra["topic"], "again");
         assert_eq!(output.extra["ssl"]["certificate"], "public");
+
+        // Kibana 9.5 allows a login next to a client certificate.
+        if kibana_at_least(9, 5) {
+            let update = fleet
+                .update_output(&output)
+                .field("username", "shipper")
+                .field("password", "three")
+                .field("sasl", json!({"mechanism": "PLAIN"}));
+            update.send().await?;
+            let output = fleet.get_output(&plain_id).send_json().await?.item;
+            let update = fleet.update_output(&output).field("topic", "both");
+            update.send().await?;
+            let output = fleet.get_output(&plain_id).send_json().await?.item;
+            assert_eq!(output.extra["topic"], "both");
+            assert_eq!(output.extra["auth_type"], "ssl");
+            assert_eq!(output.extra["username"], "shipper");
+            assert_eq!(output.extra["password"], "three");
+            assert_eq!(output.extra["sasl"]["mechanism"], "PLAIN");
+        }
         Ok(())
     }
     .await;
