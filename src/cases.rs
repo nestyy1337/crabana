@@ -411,9 +411,14 @@ impl<'a> Cases<'a> {
     ///
     /// Alert attachments are left out on purpose. Kibana would replace their
     /// alerts without updating the alerts themselves. Delete the attachment and
-    /// add another instead, but not in a closed case: Kibana deletes the
-    /// attachment there and then refuses to add alerts with HTTP 400. Reopen the
-    /// case first, and keep the alert IDs in case the second step fails.
+    /// add another instead. Keep the ID and index of each alert, and the rule, in
+    /// case the second step fails.
+    ///
+    /// In a closed case Kibana deletes the attachment and then refuses to add
+    /// alerts with HTTP 400, so reopen the case first. If the case synchronizes
+    /// its alerts, that also reopens them, and from 9.2 on clears their close
+    /// reasons. To prevent this, turn `settings.syncAlerts` off in an update of
+    /// its own before the one that reopens the case.
     ///
     /// ```compile_fail,E0308
     /// use crabana::cases::{AlertAttachment, SECURITY_OWNER};
