@@ -35,7 +35,7 @@ async fn kafka_updates_keep_the_login_and_tls_settings() {
             "id": "kafka", "name": "Kafka", "type": "kafka", "hosts": ["kafka.example:9092"],
             "is_default": false, "is_default_monitoring": false, "topic": "logs",
             "auth_type": "user_pass", "username": "shipper", "ssl": {"certificate": "cert"},
-            "sasl": {"mechanism": "PLAIN"}
+            "sasl": {"mechanism": "SCRAM-SHA-256"}
         });
         let credentials = credentials.as_object().unwrap().clone();
         output.as_object_mut().unwrap().extend(credentials);
@@ -43,7 +43,8 @@ async fn kafka_updates_keep_the_login_and_tls_settings() {
     };
     let unchanged = json!({
         "name": "Kafka", "is_default": false, "is_default_monitoring": false,
-        "auth_type": "user_pass", "username": "shipper", "ssl": {"certificate": "cert"}
+        "auth_type": "user_pass", "username": "shipper", "ssl": {"certificate": "cert"},
+        "sasl": {"mechanism": "SCRAM-SHA-256"}
     });
     let with = |fields: Value| {
         let mut body = unchanged.clone();
@@ -67,8 +68,7 @@ async fn kafka_updates_keep_the_login_and_tls_settings() {
         mock.take().body(expected);
     }
 
-    // Kibana rejects a login that the new authentication cannot use, and clears the
-    // stored one only if it receives the type.
+    // Older Kibana versions clear the stored login only if they receive the type.
     mock.json(json!({"item": plain}));
     let update = fleet
         .update_output(&plain)
@@ -77,17 +77,28 @@ async fn kafka_updates_keep_the_login_and_tls_settings() {
     update.send().await.unwrap();
     let mut expected = with(json!({"auth_type": "ssl", "type": "kafka"}));
     expected.as_object_mut().unwrap().remove("username");
+    expected.as_object_mut().unwrap().remove("sasl");
     mock.take().body(expected);
 
-    // Without the type, Kibana 9.5 keeps a login next to a client certificate.
-    let both = kafka(json!({"auth_type": "ssl", "password": "plain"}));
+    // Since 9.5 a Kafka output can use a login alongside a client certificate.
+    let both = kafka(json!({
+        "auth_type": "ssl", "password": "plain", "sasl": {"mechanism": "PLAIN"}
+    }));
     mock.json(json!({"item": both}));
     let update = fleet.update_output(&both).name("Renamed");
     update.send().await.unwrap();
     mock.take().body(json!({
         "name": "Renamed", "is_default": false, "is_default_monitoring": false,
-        "ssl": {"certificate": "cert"}
+        "ssl": {"certificate": "cert"}, "username": "shipper", "password": "plain",
+        "sasl": {"mechanism": "PLAIN"}
     }));
+
+    let update = fleet
+        .update_output(&both)
+        .field("secrets", json!({"password": "new"}));
+    let error = update.send().await.unwrap_err();
+    assert!(matches!(error, Error::InvalidRequest(_)), "{error:?}");
+    assert_eq!(mock.request_count(), 0);
 
     // Kibana still lists the secret of an output that used to be a remote cluster,
     // but rejects it.

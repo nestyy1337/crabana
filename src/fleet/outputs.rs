@@ -178,9 +178,9 @@ impl<'a> Fleet<'a> {
     /// Kibana does more than leave out what a request does not mention: it
     /// deletes stored secrets, such as a TLS key, and depending on the version
     /// and output type clears the proxy, the default flags, the TLS settings or
-    /// a Kafka login. The builder therefore sends these along as they were
-    /// retrieved. Retrieve the output just before changing it, so that they are
-    /// current.
+    /// a Kafka login and its SASL mechanism. The builder therefore sends these
+    /// along as they were retrieved. Retrieve the output just before changing
+    /// it, so that they are current.
     ///
     /// Of an output configured in `kibana.yml`, only the settings its
     /// `allow_edit` names can change. If that output has secrets, Kibana before
@@ -225,11 +225,18 @@ impl<'a> Fleet<'a> {
         // When Kibana rewrites the encrypted fields, it stores TLS settings that
         // are missing from the request in a form it cannot read back.
         let mut kept = vec!["proxy_id", "ssl"];
-        // For a missing username or password, Kibana 9.0 to 9.4 stores null. With
-        // another authentication they reject a login, and later versions keep it.
-        if extra.get("auth_type").and_then(Value::as_str) == Some("user_pass") {
-            kept.extend(["auth_type", "username", "password"]);
+
+        // Since 9.6 Kibana clears omitted Kafka login fields even without `type`.
+        // Up to 9.4 it requires `user_pass` with a username. From 9.5 a login
+        // can also accompany a client certificate.
+        if output.output_type == "kafka" {
+            match extra.get("auth_type").and_then(Value::as_str) {
+                Some("user_pass") => kept.extend(["auth_type", "username", "password", "sasl"]),
+                Some("ssl") => kept.extend(["username", "password", "sasl"]),
+                _ => {}
+            }
         }
+
         // Sent so that `field` notices when the token is also set in `secrets`.
         if output.output_type == "remote_elasticsearch" {
             kept.push("service_token");
@@ -327,7 +334,7 @@ impl UpdateOutput<'_> {
         for name in ["username", "password", "sasl"] {
             request = request.without_field(name);
         }
-        // Kibana clears what is left out only if it receives the type.
+        // Before 9.6 Kibana clears the old login only if it receives the type.
         Self(request.field("auth_type", auth_type).field("type", "kafka"))
     }
 
@@ -345,9 +352,7 @@ impl UpdateOutput<'_> {
     /// stored either in that plain field or in `secrets`. A call that would put
     /// it in both fails before HTTP. To move it, first remove it from its old
     /// place. For a `password`, call [`auth_type`](Self::auth_type) and set the
-    /// login again, because Kibana 8.19 does not accept null. On 9.5 an output can
-    /// have a login without `user_pass`, and the builder does not notice its plain
-    /// password.
+    /// login again, because Kibana 8.19 does not accept null.
     ///
     /// `secrets` are added to the stored ones. An empty object removes them all;
     /// to remove one of several, do that and set the others again in a second
