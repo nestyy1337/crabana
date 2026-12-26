@@ -182,6 +182,12 @@ impl<'a> Fleet<'a> {
     /// along as they were retrieved. Retrieve the output just before changing
     /// it, so that they are current.
     ///
+    /// On Kibana 8.19, switching to `ssl` or `none` without sending `type`
+    /// can leave a Kafka login behind. If an edit returns HTTP 400 for
+    /// `username` and the login is obsolete, call [`UpdateOutput::auth_type`]
+    /// with the current mode to clear it. For `none`, also set `connection_type`.
+    /// A password in `secrets` stays until you remove it separately.
+    ///
     /// Of an output configured in `kibana.yml`, only the settings its
     /// `allow_edit` names can change. If that output has secrets, Kibana before
     /// 9.2 rejects every update with HTTP 400.
@@ -227,12 +233,12 @@ impl<'a> Fleet<'a> {
         let mut kept = vec!["proxy_id", "ssl"];
 
         // Since 9.6 Kibana clears omitted Kafka login fields even without `type`.
-        // Up to 9.4 it requires `user_pass` with a username. From 9.5 a login
-        // can also accompany a client certificate.
+        // Up to 9.4 a username requires `user_pass`. From 9.5 a login can also
+        // accompany `ssl` or `none`, with some fields supplied by `config_yaml`.
         if output.output_type == "kafka" {
             match extra.get("auth_type").and_then(Value::as_str) {
                 Some("user_pass") => kept.extend(["auth_type", "username", "password", "sasl"]),
-                Some("ssl") => kept.extend(["username", "password", "sasl"]),
+                Some("ssl" | "none") => kept.extend(["username", "password", "sasl"]),
                 _ => {}
             }
         }

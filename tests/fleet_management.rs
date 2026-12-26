@@ -63,9 +63,22 @@ async fn kafka_updates_keep_the_login_and_tls_settings() {
         mock.json(json!({"item": output}));
         let update = fleet.update_output(output).field("topic", "changed");
         update.send().await.unwrap();
-        let mut expected = with(credential);
+        let mut expected = with(credential.clone());
         expected["topic"] = json!("changed");
         mock.take().body(expected);
+
+        // Since 9.5 a partial update can add a login without changing auth_type.
+        let mut mixed = output.clone();
+        let mut expected = with(credential);
+        expected["name"] = json!("Renamed");
+        expected.as_object_mut().unwrap().remove("auth_type");
+        for auth_type in ["ssl", "none"] {
+            mixed.extra.insert("auth_type".into(), json!(auth_type));
+            mock.json(json!({"item": mixed}));
+            let update = fleet.update_output(&mixed).name("Renamed");
+            update.send().await.unwrap();
+            mock.take().body(expected.clone());
+        }
     }
 
     // Older Kibana versions clear the stored login only if they receive the type.
@@ -80,25 +93,25 @@ async fn kafka_updates_keep_the_login_and_tls_settings() {
     expected.as_object_mut().unwrap().remove("sasl");
     mock.take().body(expected);
 
-    // Since 9.5 a Kafka output can use a login alongside a client certificate.
-    let both = kafka(json!({
-        "auth_type": "ssl", "password": "plain", "sasl": {"mechanism": "PLAIN"}
-    }));
-    mock.json(json!({"item": both}));
-    let update = fleet.update_output(&both).name("Renamed");
-    update.send().await.unwrap();
-    mock.take().body(json!({
-        "name": "Renamed", "is_default": false, "is_default_monitoring": false,
-        "ssl": {"certificate": "cert"}, "username": "shipper", "password": "plain",
-        "sasl": {"mechanism": "PLAIN"}
-    }));
-
+    let both = kafka(json!({"auth_type": "ssl", "password": "plain"}));
     let update = fleet
         .update_output(&both)
         .field("secrets", json!({"password": "new"}));
     let error = update.send().await.unwrap_err();
     assert!(matches!(error, Error::InvalidRequest(_)), "{error:?}");
     assert_eq!(mock.request_count(), 0);
+
+    // The agent can get its credentials from YAML and its mechanism from Fleet.
+    let yaml = kafka(json!({
+        "auth_type": "none", "username": null, "config_yaml": "username: shipper\npassword: plain"
+    }));
+    mock.json(json!({"item": yaml}));
+    let update = fleet.update_output(&yaml).name("Renamed");
+    update.send().await.unwrap();
+    mock.take().body(json!({
+        "name": "Renamed", "is_default": false, "is_default_monitoring": false,
+        "ssl": {"certificate": "cert"}, "sasl": {"mechanism": "SCRAM-SHA-256"}
+    }));
 
     // Kibana still lists the secret of an output that used to be a remote cluster,
     // but rejects it.
@@ -115,7 +128,8 @@ async fn kafka_updates_keep_the_login_and_tls_settings() {
     fleet.update_output(&changed).send().await.unwrap();
     mock.take().body(json!({
         "name": "Kafka", "is_default": false, "is_default_monitoring": false,
-        "ssl": {"certificate": "cert"}
+        "ssl": {"certificate": "cert"}, "username": "shipper",
+        "sasl": {"mechanism": "SCRAM-SHA-256"}
     }));
 
     // Up to 9.1 Kibana keeps the token of an output that used to be a remote

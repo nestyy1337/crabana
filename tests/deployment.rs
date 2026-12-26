@@ -754,30 +754,47 @@ async fn fleet_output_secrets_survive_unrelated_changes() {
         assert_eq!(output.extra["topic"], "again");
         assert_eq!(output.extra["ssl"]["certificate"], "public");
 
-        // Kibana 9.5 allows a login next to a client certificate.
+        // Since 9.5 a partial update can add a login to either mode.
         if kibana_at_least(9, 5) {
+            let mut output = output;
+            for (auth, topic) in [("ssl", "both"), ("none", "login")] {
+                let update = fleet
+                    .update_output(&output)
+                    .field("username", "shipper")
+                    .field("password", "three")
+                    .field("sasl", json!({"mechanism": "PLAIN"}));
+                update.send().await?;
+                output = fleet.get_output(&plain_id).send_json().await?.item;
+
+                let update = fleet.update_output(&output).field("topic", topic);
+                update.send().await?;
+                output = fleet.get_output(&plain_id).send_json().await?.item;
+                assert_eq!(output.extra["topic"], topic);
+                assert_eq!(output.extra["auth_type"], auth);
+                assert_eq!(output.extra["username"], "shipper");
+                assert_eq!(output.extra["password"], "three");
+                assert_eq!(output.extra["sasl"]["mechanism"], "PLAIN");
+
+                let update = fleet.update_output(&output).auth_type("none");
+                update.send().await?;
+                output = fleet.get_output(&plain_id).send_json().await?.item;
+                for name in ["username", "password", "sasl"] {
+                    assert!(output.extra.get(name).is_none_or(Value::is_null), "{name}");
+                }
+            }
+
             let update = fleet
                 .update_output(&output)
-                .field("username", "shipper")
-                .field("password", "three")
-                .field("sasl", json!({"mechanism": "PLAIN"}));
+                .field("config_yaml", "username: shipper\npassword: four")
+                .field("sasl", json!({"mechanism": "SCRAM-SHA-256"}));
             update.send().await?;
-            let output = fleet.get_output(&plain_id).send_json().await?.item;
-            let update = fleet.update_output(&output).field("topic", "both");
-            update.send().await?;
-            let output = fleet.get_output(&plain_id).send_json().await?.item;
-            assert_eq!(output.extra["topic"], "both");
-            assert_eq!(output.extra["auth_type"], "ssl");
-            assert_eq!(output.extra["username"], "shipper");
-            assert_eq!(output.extra["password"], "three");
-            assert_eq!(output.extra["sasl"]["mechanism"], "PLAIN");
+            output = fleet.get_output(&plain_id).send_json().await?.item;
 
-            let update = fleet.update_output(&output).auth_type("none");
+            let update = fleet.update_output(&output).field("topic", "yaml");
             update.send().await?;
-            let output = fleet.get_output(&plain_id).send_json().await?.item;
-            for name in ["username", "password", "sasl"] {
-                assert!(output.extra.get(name).is_none_or(Value::is_null), "{name}");
-            }
+            output = fleet.get_output(&plain_id).send_json().await?.item;
+            assert_eq!(output.extra["topic"], "yaml");
+            assert_eq!(output.extra["sasl"]["mechanism"], "SCRAM-SHA-256");
         }
         Ok(())
     }
