@@ -396,7 +396,8 @@ async fn bulk_actions_refuse_a_blank_query_and_select_every_agent_only_on_reques
         .send()
         .await
         .unwrap();
-    mock.take().body(json!({"agents": "*:*", "dryRun": true}));
+    mock.take()
+        .body(json!({"agents": "active:*", "dryRun": true}));
 }
 
 #[tokio::test]

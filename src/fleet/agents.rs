@@ -118,7 +118,9 @@ impl AgentSelection {
     /// Every active agent visible in the client's space. Builders with
     /// `include_inactive` can add the inactive ones.
     pub fn all() -> Self {
-        Self::Query("*:*".into())
+        // Fleet rejects wildcard field names. Every enrolled agent has an
+        // `active` flag, and testing for its presence leaves filtering to Fleet.
+        Self::Query("active:*".into())
     }
 
     fn apply(self, request: Request<'_>) -> Request<'_> {
